@@ -37,6 +37,6 @@ jobs:
           if .github/scripts/sign-release-apks.sh r1 /tmp/mekka-input /tmp/mekka-check > "$RUNNER_TEMP/sign-diagnostic.log" 2>&1; then
             echo 'Signing diagnostic succeeded'
           else
-            tail -20 "$RUNNER_TEMP/sign-diagnostic.log" | while IFS= read -r line; do echo "::error::$line"; done
+            echo "::error::$(tail -12 "$RUNNER_TEMP/sign-diagnostic.log" | tr '\n' '|' | cut -c1-4000)"
             exit 1
           fi
