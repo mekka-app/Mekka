@@ -408,7 +408,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         )
 
         xLogD("Application booting...")
-        xLogD(CrashLogUtil(applicationContext).getDebugInfo())
+        // KMK -->
+        // Avoid package-manager and WebView lookups when debug messages will be discarded.
+        if (EHLogLevel.isExtraLogging()) {
+            xLogD(CrashLogUtil(applicationContext).getDebugInfo())
+        }
+        // KMK <--
     }
 
     private inner class DisableIncognitoReceiver : BroadcastReceiver() {

@@ -9,7 +9,9 @@ import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -139,7 +141,6 @@ import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
-import java.util.LinkedList
 
 class MainActivity : BaseActivity() {
 
@@ -177,22 +178,32 @@ class MainActivity : BaseActivity() {
     }
 
     // SY -->
-    // Idle-until-urgent
-    private var firstPaint = false
-    private val iuuQueue = LinkedList<() -> Unit>()
+    // KMK -->
+    private val afterFirstDraw = AfterFirstDrawQueue()
 
     private fun initWhenIdle(task: () -> Unit) {
-        // Avoid sync issues by enforcing main thread
-        if (Looper.myLooper() != Looper.getMainLooper()) {
-            throw IllegalStateException("Can only be called on main thread!")
-        }
-
-        if (firstPaint) {
-            task()
-        } else {
-            iuuQueue += task
-        }
+        check(Looper.myLooper() == Looper.getMainLooper()) { "Can only be called on main thread!" }
+        afterFirstDraw.enqueue(task)
     }
+
+    private fun releaseStartupTasksAfterFirstDraw() {
+        val root = window.decorView
+        val listener = object : ViewTreeObserver.OnDrawListener {
+            private var posted = false
+
+            override fun onDraw() {
+                if (posted) return
+                posted = true
+                // Do not change the observer during onDraw; run queued work after this frame.
+                root.post {
+                    if (root.viewTreeObserver.isAlive) root.viewTreeObserver.removeOnDrawListener(this)
+                    if (!isFinishing && !isDestroyed) afterFirstDraw.onFirstDraw()
+                }
+            }
+        }
+        root.viewTreeObserver.addOnDrawListener(listener)
+    }
+    // KMK <--
 
     private var runExhConfigureDialog by mutableStateOf(false)
     // SY <--
@@ -470,12 +481,14 @@ class MainActivity : BaseActivity() {
             // SY <--
         }
 
-        val startTime = System.currentTimeMillis()
+        // KMK -->
+        val startTime = SystemClock.elapsedRealtime()
         splashScreen?.setKeepOnScreenCondition {
-            val elapsed = System.currentTimeMillis() - startTime
-            elapsed <= SPLASH_MIN_DURATION || (!ready && elapsed <= SPLASH_MAX_DURATION)
+            shouldKeepSplash(SystemClock.elapsedRealtime() - startTime, ready)
         }
         setSplashScreenExitAnimation(splashScreen)
+        releaseStartupTasksAfterFirstDraw()
+        // KMK <--
 
         if (isLaunch && libraryPreferences.autoClearChapterCache.get()) {
             lifecycleScope.launchIO {
@@ -781,9 +794,9 @@ class MainActivity : BaseActivity() {
 }
 
 // Splash screen
-private const val SPLASH_MIN_DURATION = 500 // ms
-private const val SPLASH_MAX_DURATION = 5000 // ms
-private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms
+// KMK -->
+private const val SPLASH_EXIT_ANIM_DURATION = 200L // ms
+// KMK <--
 
 // KMK -->
 private val PendingReleaseSaver = listSaver<Release?, String>(

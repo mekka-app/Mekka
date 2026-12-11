@@ -3,7 +3,16 @@
 Mekka's release notes use Komikku's New / Improve / Fix format. For the imported
 upstream history, see [Komikku's changelog](.github/UPSTREAM_CHANGELOG.md).
 
-## [r1] - Unreleased
+## [r2] - Unreleased
+
+### Improve
+- Reduce the maximum splash-screen wait so a loading screen can appear sooner.
+- Skip unused startup diagnostics and avoid loading extensions solely for debug information.
+
+### Fix
+- Run deferred startup tasks after the first frame instead of leaving them queued forever.
+
+## [r1] - 2026-12-11
 
 ### New
 - Import Komikku's reader, library, sources, translations, and upstream history.
