@@ -8,6 +8,7 @@ upstream history, see [Komikku's changelog](.github/UPSTREAM_CHANGELOG.md).
 ### Improve
 - Reduce the maximum splash-screen wait so a loading screen can appear sooner.
 - Skip unused startup diagnostics and avoid loading extensions solely for debug information.
+- Read each private extension package once during startup instead of repeatedly scanning its APK.
 
 ### Fix
 - Run deferred startup tasks after the first frame instead of leaving them queued forever.
