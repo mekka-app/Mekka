@@ -64,7 +64,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
       - name: Build unsigned release variants
-        run: ./gradlew assembleRelease -PmekkaReleaseNumber=1
+        run: |
+          if ./gradlew assembleRelease -PmekkaReleaseNumber=1 > "$RUNNER_TEMP/release-build.log" 2>&1; then
+            tail -30 "$RUNNER_TEMP/release-build.log"
+          else
+            cat "$RUNNER_TEMP/release-build.log"
+            echo "::error::$(tail -35 "$RUNNER_TEMP/release-build.log" | tr '\n' '|' | cut -c1-6000)"
+            exit 1
+          fi
       - name: Sign and verify with a disposable test key
         run: |
           umask 077
