@@ -21,6 +21,15 @@ jobs:
           run-id: 48796676181
           github-token: ${{ github.token }}
           path: /tmp/mekka-previous
+      - name: Inspect Android build tools
+        run: |
+          for dir in "$ANDROID_HOME"/build-tools/*; do
+            test -d "$dir" || continue
+            for tool in aapt apksigner zipalign; do
+              if test -x "$dir/$tool"; then status=yes; else status=no; fi
+              echo "::warning::build-tools $(basename "$dir") $tool executable=$status"
+            done
+          done
       - name: Diagnose signed APK verification
         run: |
           mkdir -p /tmp/mekka-input
