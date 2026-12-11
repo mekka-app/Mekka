@@ -1,0 +1,87 @@
+name: Mekka Preview Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Mekka release tag, for example r1'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mekka-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Releases are created only from main, never from an unreviewed feature branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Validate release tag and notes
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^r[1-9][0-9]*$ ]]
+          test "${#RELEASE_TAG}" -le 11
+          (( ${RELEASE_TAG#r} <= 2100000000 ))
+          if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
+            echo "Tag already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          python3 .github/scripts/release-notes.py "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
+      - name: Require Mekka signing credentials
+        env:
+          MEKKA_KEYSTORE_BASE64: ${{ secrets.MEKKA_KEYSTORE_BASE64 }}
+          MEKKA_KEYSTORE_PASSWORD: ${{ secrets.MEKKA_KEYSTORE_PASSWORD }}
+          MEKKA_KEY_ALIAS: ${{ secrets.MEKKA_KEY_ALIAS }}
+          MEKKA_KEY_PASSWORD: ${{ secrets.MEKKA_KEY_PASSWORD }}
+        run: |
+          test -n "$MEKKA_KEYSTORE_BASE64" && test -n "$MEKKA_KEYSTORE_PASSWORD" && test -n "$MEKKA_KEY_ALIAS" && test -n "$MEKKA_KEY_PASSWORD" || {
+            echo 'Configure all four Mekka signing secrets before running a release.' >&2
+            exit 1
+          }
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - name: Verify and build release
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          python3 -m unittest discover -s tests -v
+          ./gradlew spotlessCheck testDebugUnitTest verifySqlDelightMigration assembleRelease -PmekkaReleaseNumber="${RELEASE_TAG#r}"
+      - name: Sign and verify APKs
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+          MEKKA_KEYSTORE_BASE64: ${{ secrets.MEKKA_KEYSTORE_BASE64 }}
+          MEKKA_KEYSTORE_PASSWORD: ${{ secrets.MEKKA_KEYSTORE_PASSWORD }}
+          MEKKA_KEY_ALIAS: ${{ secrets.MEKKA_KEY_ALIAS }}
+          MEKKA_KEY_PASSWORD: ${{ secrets.MEKKA_KEY_PASSWORD }}
+        run: .github/scripts/sign-release-apks.sh "$RELEASE_TAG" app/build/outputs/apk/release "$RUNNER_TEMP/mekka-release"
+      - name: Create draft preview release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Mekka Preview ${{ inputs.tag }}
+          body_path: ${{ runner.temp }}/release-notes.md
+          files: ${{ runner.temp }}/mekka-release/*.apk
+          fail_on_unmatched_files: true
+          draft: true
+          prerelease: true
