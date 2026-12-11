@@ -30,8 +30,13 @@ class ReleaseNotesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "section"):
             release_notes.notes("r999")
 
+    def test_release_number_must_increase(self):
+        with patch.object(release_notes, "git", return_value="r1\nr2"):
+            with self.assertRaisesRegex(ValueError, "newer"):
+                release_notes.notes("r1")
+
     def test_previous_reachable_mekka_tag_creates_compare_link(self):
-        with patch.object(release_notes, "git", return_value="r1\nr3\nr999"), \
+        with patch.object(release_notes, "git", return_value="r1\nr3\nv999"), \
              patch.object(release_notes.subprocess, "run") as run, \
              patch.object(release_notes.Path, "read_text", return_value="## [r4] - Unreleased\n### Fix\n- Tested\n"):
             run.return_value.returncode = 0

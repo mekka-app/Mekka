@@ -25,7 +25,9 @@ def notes(tag):
     versions = []
     for candidate in git("tag", "--list", "r*").splitlines():
         m = re.fullmatch(r"r([1-9][0-9]*)", candidate)
-        if m and int(m.group(1)) < int(match.group(1)):
+        if m:
+            if int(m.group(1)) >= int(match.group(1)):
+                raise ValueError(f"Release tag must be newer than existing tag {candidate}")
             ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", candidate, "HEAD"], cwd=ROOT)
             if ancestor.returncode == 0:
                 versions.append((int(m.group(1)), candidate))

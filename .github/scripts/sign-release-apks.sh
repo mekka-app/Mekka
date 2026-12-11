@@ -18,7 +18,8 @@ output=$3
 build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)
 zipalign="$ANDROID_HOME/build-tools/$build_tools/zipalign"
 apksigner="$ANDROID_HOME/build-tools/$build_tools/apksigner"
-[[ -x $zipalign && -x $apksigner ]] || { echo 'Android build tools are missing.' >&2; exit 1; }
+aapt="$ANDROID_HOME/build-tools/$build_tools/aapt"
+[[ -x $zipalign && -x $apksigner && -x $aapt ]] || { echo 'Android build tools are missing.' >&2; exit 1; }
 
 umask 077
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/mekka-sign.XXXXXXXX")
@@ -26,6 +27,7 @@ trap 'rm -rf "$tmp"' EXIT
 printf '%s' "$MEKKA_KEYSTORE_BASE64" | base64 --decode > "$tmp/release.jks"
 mkdir -p "$output"
 
+certificate=""
 for abi in arm64-v8a universal; do
     unsigned="$input/app-$abi-release-unsigned.apk"
     [[ -f $unsigned ]] || { echo "Missing APK: $unsigned" >&2; exit 1; }
@@ -34,5 +36,20 @@ for abi in arm64-v8a universal; do
         --ks-pass env:MEKKA_KEYSTORE_PASSWORD --key-pass env:MEKKA_KEY_PASSWORD \
         --out "$output/Mekka-$abi-$tag.apk" "$tmp/$abi-aligned.apk"
     "$zipalign" -c -P 16 4 "$output/Mekka-$abi-$tag.apk"
-    "$apksigner" verify --verbose --print-certs "$output/Mekka-$abi-$tag.apk"
+    verification=$("$apksigner" verify --verbose --print-certs "$output/Mekka-$abi-$tag.apk")
+    printf '%s\n' "$verification"
+    fingerprint=$(printf '%s\n' "$verification" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+    [[ -n $fingerprint ]] || { echo 'Could not read signing certificate.' >&2; exit 1; }
+    if [[ -n $certificate && $certificate != "$fingerprint" ]]; then
+        echo 'APK signing certificates do not match.' >&2
+        exit 1
+    fi
+    certificate=$fingerprint
+    badging=$("$aapt" dump badging "$output/Mekka-$abi-$tag.apk")
+    package_line=${badging%%$'\n'*}
+    [[ $package_line == "package: name='app.mekka' versionCode='${tag#r}' "* ]] || {
+        echo "Unexpected package identity/version: $package_line" >&2
+        exit 1
+    }
 done
+python3 "$(dirname "$0")/verify-apk-contents.py" "$tag" "$output"
