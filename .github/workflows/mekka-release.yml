@@ -74,6 +74,27 @@ jobs:
           MEKKA_KEY_ALIAS: ${{ secrets.MEKKA_KEY_ALIAS }}
           MEKKA_KEY_PASSWORD: ${{ secrets.MEKKA_KEY_PASSWORD }}
         run: .github/scripts/sign-release-apks.sh "$RELEASE_TAG" app/build/outputs/apk/release "$RUNNER_TEMP/mekka-release"
+      - name: Verify upgrade signing identity
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          previous=$(git tag --list 'r*' | grep -E '^r[1-9][0-9]*$' | sort -V | tail -1 || true)
+          if [[ -z "$previous" ]]; then
+            [[ "$RELEASE_TAG" == r1 ]] || { echo 'No earlier Mekka release tag found.' >&2; exit 1; }
+            exit 0
+          fi
+          (( ${RELEASE_TAG#r} > ${previous#r} )) || { echo 'Release numbers must increase.' >&2; exit 1; }
+          gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern "Mekka-universal-$previous.apk" --dir "$RUNNER_TEMP/previous"
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)
+          signer="$ANDROID_HOME/build-tools/$tools/apksigner"
+          previous_cert=$("$signer" verify --print-certs "$RUNNER_TEMP/previous/Mekka-universal-$previous.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p')
+          current_cert=$("$signer" verify --print-certs "$RUNNER_TEMP/mekka-release/Mekka-universal-$RELEASE_TAG.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p')
+          [[ -n "$previous_cert" && "$previous_cert" == "$current_cert" ]] || {
+            echo 'The release signing certificate does not match the previous Mekka release.' >&2
+            exit 1
+          }
+          echo "Signing certificate matches $previous."
       - name: Create draft preview release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:

@@ -19,9 +19,13 @@ import java.time.ZoneId
 
 class CrashLogUtil(
     private val context: Context,
-    private val extensionManager: ExtensionManager = Injekt.get(),
     private val preferences: BasePreferences = Injekt.get(),
+    // KMK -->
+    extensionManagerProvider: () -> ExtensionManager = { Injekt.get() },
 ) {
+    // Debug information does not need extensions; resolving them scans installed packages.
+    private val extensionManager by lazy(extensionManagerProvider)
+    // KMK <--
 
     suspend fun dumpLogs(exception: Throwable? = null) = withNonCancellableContext {
         try {

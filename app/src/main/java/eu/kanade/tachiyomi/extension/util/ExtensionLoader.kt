@@ -177,16 +177,14 @@ internal object ExtensionLoader {
             ?.map { ExtensionInfo(packageInfo = it, isShared = false) }
             ?: emptySequence()
 
-        val extPkgs = (sharedExtPkgs + privateExtPkgs)
-            // Remove duplicates. Shared takes priority than private by default
-            .distinctBy { it.packageInfo.packageName }
-            // Compare version number
-            .mapNotNull { sharedPkg ->
-                val privatePkg = privateExtPkgs
-                    .singleOrNull { it.packageInfo.packageName == sharedPkg.packageInfo.packageName }
-                selectExtensionPackage(sharedPkg, privatePkg)
-            }
-            .toList()
+        // KMK -->
+        val extPkgs = selectInstalledExtensions(
+            shared = sharedExtPkgs,
+            private = privateExtPkgs,
+            packageName = { it.packageInfo.packageName },
+            select = ::selectExtensionPackage,
+        )
+        // KMK <--
 
         if (extPkgs.isEmpty()) return emptyList()
 
