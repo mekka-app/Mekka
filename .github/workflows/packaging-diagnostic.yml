@@ -21,15 +21,6 @@ jobs:
           run-id: 48796676181
           github-token: ${{ github.token }}
           path: /tmp/mekka-previous
-      - name: Inspect Android build tools
-        run: |
-          for dir in "$ANDROID_HOME"/build-tools/*; do
-            test -d "$dir" || continue
-            for tool in aapt apksigner zipalign; do
-              if test -x "$dir/$tool"; then status=yes; else status=no; fi
-              echo "::warning::build-tools $(basename "$dir") $tool executable=$status"
-            done
-          done
       - name: Diagnose signed APK verification
         run: |
           trap 'echo "::error::Diagnostic shell failed on line $LINENO"' ERR
@@ -43,4 +34,9 @@ jobs:
           export MEKKA_KEY_ALIAS=test-only
           export MEKKA_KEY_PASSWORD=temporary-test-password
           echo '::warning::Calling signing script'
-          .github/scripts/sign-release-apks.sh r1 /tmp/mekka-input /tmp/mekka-check
+          if .github/scripts/sign-release-apks.sh r1 /tmp/mekka-input /tmp/mekka-check > "$RUNNER_TEMP/sign-diagnostic.log" 2>&1; then
+            echo 'Signing diagnostic succeeded'
+          else
+            tail -20 "$RUNNER_TEMP/sign-diagnostic.log" | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
