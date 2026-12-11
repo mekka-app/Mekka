@@ -31,6 +31,15 @@ class ForkConfigurationTest(unittest.TestCase):
         self.assertEqual(len(set(foregrounds)), 1)
         self.assertTrue(foregrounds[0].startswith("M29,76"))
 
+    def test_about_screen_and_in_app_icons_use_mekka(self):
+        source = self.text("app/src/main/java/eu/kanade/presentation/more/settings/screen/about/AboutScreen.kt")
+        self.assertIn("https://github.com/mekka-app/Mekka", source)
+        self.assertNotIn("https://komikku-app.github.io/privacy/", source)
+        ns = "{http://schemas.android.com/apk/res/android}"
+        for name in ("ic_komikku.xml", "ic_komikku_dark.xml"):
+            root = ET.parse(ROOT / f"app/src/main/res/drawable/{name}").getroot()
+            self.assertTrue(root.find("path").get(f"{ns}pathData").startswith("M29,76"))
+
     def test_updater_targets_mekka_not_upstream(self):
         source = self.text("app/src/main/java/eu/kanade/tachiyomi/data/updater/AppUpdateChecker.kt")
         self.assertNotIn('"komikku-app/komikku', source)
