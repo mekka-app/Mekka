@@ -27,17 +27,24 @@ trap 'rm -rf "$tmp"' EXIT
 printf '%s' "$MEKKA_KEYSTORE_BASE64" | base64 --decode > "$tmp/release.jks"
 mkdir -p "$output"
 
+stage="initializing verification"
+trap 'echo "::error::Release packaging failed while $stage" >&2' ERR
 certificate=""
 for abi in arm64-v8a universal; do
     unsigned="$input/app-$abi-release-unsigned.apk"
     [[ -f $unsigned ]] || { echo "Missing APK: $unsigned" >&2; exit 1; }
+    stage="aligning $abi"
     "$zipalign" -P 16 -f 4 "$unsigned" "$tmp/$abi-aligned.apk"
+    stage="signing $abi"
     "$apksigner" sign --ks "$tmp/release.jks" --ks-key-alias "$MEKKA_KEY_ALIAS" \
         --ks-pass env:MEKKA_KEYSTORE_PASSWORD --key-pass env:MEKKA_KEY_PASSWORD \
         --out "$output/Mekka-$abi-$tag.apk" "$tmp/$abi-aligned.apk"
+    stage="checking alignment for $abi"
     "$zipalign" -c -P 16 4 "$output/Mekka-$abi-$tag.apk"
+    stage="verifying signature for $abi"
     verification=$("$apksigner" verify --verbose --print-certs "$output/Mekka-$abi-$tag.apk")
     printf '%s\n' "$verification"
+    stage="checking certificate for $abi"
     fingerprint=$(printf '%s\n' "$verification" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
     [[ -n $fingerprint ]] || { echo 'Could not read signing certificate.' >&2; exit 1; }
     if [[ -n $certificate && $certificate != "$fingerprint" ]]; then
@@ -45,11 +52,14 @@ for abi in arm64-v8a universal; do
         exit 1
     fi
     certificate=$fingerprint
+    stage="reading Android package metadata for $abi"
     badging=$("$aapt" dump badging "$output/Mekka-$abi-$tag.apk")
     package_line=${badging%%$'\n'*}
+    stage="checking Android package metadata for $abi: $package_line"
     [[ $package_line == "package: name='app.mekka' versionCode='${tag#r}' "* ]] || {
         echo "Unexpected package identity/version: $package_line" >&2
         exit 1
     }
 done
+stage="checking native ABIs"
 python3 "$(dirname "$0")/verify-apk-contents.py" "$tag" "$output"
