@@ -50,13 +50,20 @@ class ForkConfigurationTest(unittest.TestCase):
 
     def test_only_mekka_workflow_is_active_and_has_safe_defaults(self):
         active = ROOT / ".github/workflows"
-        self.assertEqual(sorted(p.name for p in active.glob("*.yml")), ["mekka-ci.yml", "mekka-release.yml"])
+        self.assertEqual(
+            sorted(p.name for p in active.glob("*.yml")),
+            ["mekka-ci.yml", "mekka-emulator-smoke.yml", "mekka-release.yml"],
+        )
         workflow = self.text(".github/workflows/mekka-ci.yml")
         self.assertNotIn("-Pinclude-telemetry", workflow)
         self.assertNotIn("-Penable-updater", workflow)
         self.assertNotIn("secrets.", workflow)
         self.assertNotIn("sign-android-release", workflow)
         self.assertIn("./gradlew assembleDebug", workflow)
+        emulator = self.text(".github/workflows/mekka-emulator-smoke.yml")
+        self.assertNotIn("secrets.", emulator)
+        self.assertNotIn("-Pinclude-telemetry", emulator)
+        self.assertNotIn("-Penable-updater", emulator)
 
 
 if __name__ == "__main__":
