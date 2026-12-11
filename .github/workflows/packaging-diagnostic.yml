@@ -32,6 +32,8 @@ jobs:
           done
       - name: Diagnose signed APK verification
         run: |
+          trap 'echo "::error::Diagnostic shell failed on line $LINENO"' ERR
+          echo "::warning::Downloaded: $(find /tmp/mekka-previous -maxdepth 3 -type f -printf '%P ')"
           mkdir -p /tmp/mekka-input
           cp /tmp/mekka-previous/Mekka-arm64-v8a-r1.apk /tmp/mekka-input/app-arm64-v8a-release-unsigned.apk
           cp /tmp/mekka-previous/Mekka-universal-r1.apk /tmp/mekka-input/app-universal-release-unsigned.apk
@@ -40,4 +42,5 @@ jobs:
           export MEKKA_KEYSTORE_PASSWORD=temporary-test-password
           export MEKKA_KEY_ALIAS=test-only
           export MEKKA_KEY_PASSWORD=temporary-test-password
+          echo '::warning::Calling signing script'
           .github/scripts/sign-release-apks.sh r1 /tmp/mekka-input /tmp/mekka-check
