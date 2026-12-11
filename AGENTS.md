@@ -1,3 +1,15 @@
+# Mekka fork notice
+
+This repository is Mekka, based on Komikku. Its default branch is `main`, its
+repository is `mekka-app/Mekka`, and its application ID is `app.mekka`. Follow
+the current user's branch and merge instructions. The Komikku guidance below is
+retained for architecture and upstream compatibility; its repository-specific
+workflow, signing, release, and branch assumptions do not override Mekka's.
+Never run Komikku release workflows against upstream repositories or secrets.
+Mekka release and CI instructions are in `README.md` and `.github/workflows/`.
+The inherited cherry-pick log configuration is a Komikku snapshot, not a Mekka
+upstream-sync configuration; check and adapt it before regenerating the log.
+
 # Komikku – AI Agent Guide
 
 Komikku is an Android manga reader (min SDK 26, target SDK 36, JVM target 17 / Kotlin) forked from **Mihon** + **TachiyomiSY**. `applicationId`: `app.komikku` (debug: `app.komikku.dev`).

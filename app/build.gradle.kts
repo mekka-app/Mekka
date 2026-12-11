@@ -32,8 +32,11 @@ android {
         applicationId = "app.mekka"
         // KMK <--
 
-        versionCode = 82
-        versionName = "1.14.2"
+        // KMK -->
+        // Preview release numbers belong to Mekka, not to Komikku's Git history.
+        versionCode = providers.gradleProperty("mekkaReleaseNumber").map(String::toInt).getOrElse(1)
+        versionName = "0.1.0"
+        // KMK <--
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getLatestCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getLatestCommitSha()}\"")

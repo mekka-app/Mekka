@@ -41,3 +41,26 @@ debug-signed and are **not production releases**.
   no automated production signing or release workflow yet.
 
 No production releases or service credentials are included in this repository.
+
+## Preview releases
+
+Mekka follows Komikku-style draft preview releases, with `r1`, `r2`, … release
+tags and **New / Improve / Fix** changelog sections. Prefer conventional
+commit subjects such as `feat(reader): ...`, `fix(library): ...`, and
+`docs: ...`. Historical upstream commits retain their original attribution.
+
+To prepare a release, update `CHANGELOG.md`, then run **Mekka Preview Release**
+on `main` with a new tag (for example `r1`). The tag number becomes Android's
+`versionCode`. The workflow builds, checks, and signs arm64 and universal APKs,
+then creates a **draft prerelease** for review. It refuses to overwrite a tag.
+
+Configure these GitHub Actions repository secrets first, using a persistent
+Mekka-owned Android signing key: `MEKKA_KEYSTORE_BASE64` (base64-encoded
+keystore), `MEKKA_KEYSTORE_PASSWORD`, `MEKKA_KEY_ALIAS`, and `MEKKA_KEY_PASSWORD`.
+Keep a secure backup of the keystore: losing it prevents normal upgrades. Never
+commit a keystore or post its credentials in a discussion. Release builds do not
+enable telemetry or the updater.
+
+CI separately signs test builds with a disposable key to exercise the packaging
+pipeline. Those artifacts are explicitly marked **TEST-ONLY** and cannot be
+used as a production signing identity or relied upon for upgrades.

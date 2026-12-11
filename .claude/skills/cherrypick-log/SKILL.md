@@ -4,6 +4,8 @@ description: Update and review cherrypick_log.md, the todo list of upstream comm
 argument-hint: "[no fetch] [dry run] [recheck copies] [since <date>] [on branch <branch>] [review [mihon|tachiyomiSY] [limit <n>] [include empty] [include reviewed] [partial] [grep <regex>]] [clean] [mark <hash> <O|?|X|none> [note <text>]]"
 ---
 
+> Mekka fork note: this is Komikku's inherited upstream-sync procedure and configuration. Review and adapt its target branch, remotes, and log before using it in Mekka; do not push to upstream repositories.
+
 # Cherry-pick log: update + AI review
 
 Everything for this tool lives in this folder (`.claude/skills/cherrypick-log/`):
