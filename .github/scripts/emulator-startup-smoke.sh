@@ -6,6 +6,11 @@ diagnostics() {
     local status=$?
     if (( status != 0 )); then
         echo "::error::Emulator startup smoke failed during $stage (exit $status)."
+        local details=${output:-}
+        details=${details//'%'/'%25'}
+        details=${details//$'\r'/'%0D'}
+        details=${details//$'\n'/'%0A'}
+        [[ -z $details ]] || echo "::error::Activity manager output: $details"
         local logs
         logs=$(adb logcat -d -v brief AndroidRuntime:E '*:S' 2>/dev/null | tail -40 || true)
         logs=${logs//'%'/'%25'}
