@@ -34,7 +34,9 @@ for launch in 1 2; do
     output=$(timeout 90s adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$package/$activity")
     printf '%s\n' "$output"
     stage="checking launch $launch status"
-    grep -q 'Status: ok' <<< "$output"
+    # Android's own launch wait can time out on a slow emulator; require actual
+    # process, activity and rendered-frame checks below even in that case.
+    grep -Eq 'Status: (ok|timeout)' <<< "$output"
     sleep 8
     stage="checking launch $launch process"
     adb shell pidof "$package" >/dev/null || { echo 'App is not running after launch.' >&2; exit 1; }
@@ -43,8 +45,14 @@ for launch in 1 2; do
         echo 'App activity is not present after launch.' >&2; exit 1;
     }
     stage="checking launch $launch rendered frames"
-    frames=$(adb shell dumpsys gfxinfo "$package" | tr -d '\r' | sed -n 's/^[[:space:]]*Total frames rendered: //p' | head -1)
+    frames=0
+    for attempt in {1..25}; do
+        frames=$(adb shell dumpsys gfxinfo "$package" | tr -d '\r' | sed -n 's/^[[:space:]]*Total frames rendered: //p' | head -1)
+        if [[ $frames =~ ^[0-9]+$ && $frames -gt 0 ]]; then break; fi
+        sleep 2
+    done
     [[ $frames =~ ^[0-9]+$ && $frames -gt 0 ]] || { echo "No rendered frames detected: $frames" >&2; exit 1; }
+    adb shell pidof "$package" >/dev/null || { echo 'App exited before rendering.' >&2; exit 1; }
     echo "Rendered frames: $frames"
 done
 stage='checking crash logs'
