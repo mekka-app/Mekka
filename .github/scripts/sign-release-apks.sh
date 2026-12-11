@@ -48,7 +48,7 @@ for abi in arm64-v8a universal; do
     verification=$("$apksigner" verify --verbose --print-certs "$output/Mekka-$abi-$tag.apk")
     printf '%s\n' "$verification"
     stage="checking certificate for $abi"
-    fingerprint=$(printf '%s\n' "$verification" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+    fingerprint=$(printf '%s\n' "$verification" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p')
     [[ -n $fingerprint ]] || { echo 'Could not read signing certificate.' >&2; exit 1; }
     if [[ -n $certificate && $certificate != "$fingerprint" ]]; then
         echo 'APK signing certificates do not match.' >&2
