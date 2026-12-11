@@ -19,7 +19,10 @@ build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -
 zipalign="$ANDROID_HOME/build-tools/$build_tools/zipalign"
 apksigner="$ANDROID_HOME/build-tools/$build_tools/apksigner"
 aapt="$ANDROID_HOME/build-tools/$build_tools/aapt"
-[[ -x $zipalign && -x $apksigner && -x $aapt ]] || { echo 'Android build tools are missing.' >&2; exit 1; }
+[[ -x $zipalign && -x $apksigner && -x $aapt ]] || {
+    echo "::error::Android build tools are missing from $build_tools (aapt=$([[ -x $aapt ]] && echo yes || echo no), apksigner=$([[ -x $apksigner ]] && echo yes || echo no), zipalign=$([[ -x $zipalign ]] && echo yes || echo no))." >&2
+    exit 1
+}
 
 umask 077
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/mekka-sign.XXXXXXXX")
