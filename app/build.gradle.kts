@@ -318,6 +318,9 @@ dependencies {
     implementation(libs.stringSimilarity)
 
     // Tests
+    // KMK -->
+    androidTestImplementation(libs.androidx.test.junit)
+    // KMK <--
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.junit.platform.launcher)
 

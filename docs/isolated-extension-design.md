@@ -1,6 +1,8 @@
 # Isolated extensions: r3 design investigation
 
-Status: **not implemented**. Existing private extensions are stored in Mekuri's
+Status: **not implemented**. A debug-only isolated-process probe and Android
+instrumentation test have been added; they do not load third-party code, expose
+an extension API, or change the release installer. Existing private extensions are stored in Mekuri's
 private directory but are loaded into the app process and have the app's
 permissions. They must not be described as isolated or automatically migrated
 into an unverified sandbox.

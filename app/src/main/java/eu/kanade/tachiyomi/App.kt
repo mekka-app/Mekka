@@ -111,6 +111,11 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     @SuppressLint("LaunchActivityFromNotification")
     override fun onCreate() {
         super<Application>.onCreate()
+        // KMK -->
+        // The debug-only isolated-process probe cannot access the host's preferences or database.
+        // Do not run the normal application bootstrap in that process.
+        if (BuildConfig.DEBUG && isIsolationProbeProcess()) return
+        // KMK <--
         patchInjekt()
         TelemetryConfig.init(
             applicationContext,
@@ -321,6 +326,17 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         DiscordRPCService.stop(applicationContext)
         // <-- AM (DISCORD)
     }
+
+    // KMK -->
+    private fun isIsolationProbeProcess(): Boolean {
+        val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getProcessName()
+        } else {
+            runCatching { java.io.File("/proc/self/cmdline").readText().substringBefore('\u0000') }.getOrNull()
+        }
+        return processName == "${BuildConfig.APPLICATION_ID}:isolation_probe"
+    }
+    // KMK <--
 
     override fun getPackageName(): String {
         try {

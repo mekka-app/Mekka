@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug-only isolation probe; never loads third-party code. -->
+        <service
+            android:name="app.mekuri.isolation.IsolationProbeService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":isolation_probe" />
+    </application>
+</manifest>
