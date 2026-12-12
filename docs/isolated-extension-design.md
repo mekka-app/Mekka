@@ -15,8 +15,10 @@ use the former APK extension installer and loader, after a clear warning that
 legacy extension code runs with Mekuri's permissions. There must be no automatic
 fallback from sandbox to legacy mode. A mode change must terminate or restart
 any already-running extension code before the new mode is presented as active;
-old packages, library data and source IDs must be preserved. The mode setting
-and the sandbox runtime are not yet wired into the production installer.
+old packages, library data and source IDs must be preserved. The mode setting now defaults to sandbox and blocks the legacy loader and APK
+installer in that mode. Changes require a full process restart. Until the sandbox
+runtime is ready, sandbox mode cannot load extensions; the app displays that
+limitation. The production sandbox installer and runtime are not implemented.
 
 ## Experimental private package storage
 

@@ -48,6 +48,9 @@ internal class ExtensionApi {
 
     suspend fun checkForUpdates(context: Context) {
         // KMK -->
+        if (ExtensionLoader.sandboxModeActive) return
+        // KMK <--
+        // KMK -->
         val changedStores = refreshExtensionStores().toMutableList()
         // KMK <--
 

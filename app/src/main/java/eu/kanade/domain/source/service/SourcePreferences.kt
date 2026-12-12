@@ -66,6 +66,9 @@ class SourcePreferences(
     val extensionUpdatesCount: Preference<Int> = preferenceStore.getInt("ext_updates_count", 0)
 
     // KMK -->
+    // A change is applied only on a full process restart; legacy code cannot be unloaded safely.
+    val sandboxExtensions: Preference<Boolean> = preferenceStore.getBoolean("mekuri_sandbox_extensions", true)
+
     // Package names are ordered, unlike a StringSet; absent extensions retain their positions.
     val extensionOrder: Preference<List<String>> = preferenceStore.getObjectFromString(
         "mekuri_extension_order",

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import logcat.LogPriority
@@ -63,6 +64,11 @@ class ExtensionManager(
 ) {
 
     val scope = CoroutineScope(SupervisorJob())
+
+    // KMK -->
+    /** Snapshot for this process; changing modes requires a full restart. */
+    val sandboxModeActive: Boolean = ExtensionLoader.sandboxModeActive
+    // KMK <--
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
@@ -196,6 +202,13 @@ class ExtensionManager(
      * Finds the available extensions in the [api] and updates [availableExtensionMapFlow].
      */
     suspend fun findAvailableExtensions() {
+        // KMK -->
+        if (sandboxModeActive) {
+            // Legacy APK repositories do not contain sandbox packages.
+            availableExtensionMapFlow.value = emptyMap()
+            return
+        }
+        // KMK <--
         val extensions: List<Extension.Available> = try {
             api.findExtensions()
                 // KMK -->
@@ -331,6 +344,9 @@ class ExtensionManager(
      * @param extension The extension to be installed.
      */
     fun installExtension(extension: Extension.Available): Flow<InstallStep> {
+        // KMK -->
+        if (sandboxModeActive) return flowOf(InstallStep.Error)
+        // KMK <--
         return installer.downloadAndInstall(extension.apkUrl, extension)
     }
 

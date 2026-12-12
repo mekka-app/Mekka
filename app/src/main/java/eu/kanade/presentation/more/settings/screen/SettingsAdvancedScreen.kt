@@ -46,6 +46,7 @@ import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.library.MetadataUpdateJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloadJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateJob
+import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.network.PREF_DOH_360
@@ -488,6 +489,37 @@ object SettingsAdvancedScreen : SearchableSettings {
         val context = LocalContext.current
         val uriHandler = LocalUriHandler.current
         val extensionInstallerPref = basePreferences.extensionInstaller
+        // KMK -->
+        val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
+        val sandboxModeActive = remember { Injekt.get<ExtensionManager>().sandboxModeActive }
+        var requestedSandboxMode by rememberSaveable { mutableStateOf<Boolean?>(null) }
+        requestedSandboxMode?.let { requested ->
+            AlertDialog(
+                onDismissRequest = { requestedSandboxMode = null },
+                title = { Text(stringResource(KMR.strings.mekuri_extension_mode_title)) },
+                text = {
+                    Text(
+                        stringResource(
+                            if (requested) KMR.strings.mekuri_sandbox_unavailable_warning
+                            else KMR.strings.mekuri_legacy_extensions_warning,
+                        ),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        sourcePreferences.sandboxExtensions.set(requested)
+                        requestedSandboxMode = null
+                        context.toast(MR.strings.requires_app_restart)
+                    }) { Text(stringResource(MR.strings.action_ok)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { requestedSandboxMode = null }) {
+                        Text(stringResource(MR.strings.action_cancel))
+                    }
+                },
+            )
+        }
+        // KMK <--
         var shizukuMissing by rememberSaveable { mutableStateOf(false) }
         val trustExtension = remember { Injekt.get<TrustExtension>() }
 
@@ -517,8 +549,26 @@ object SettingsAdvancedScreen : SearchableSettings {
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_extensions),
             preferenceItems = persistentListOf(
+                // KMK -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = sourcePreferences.sandboxExtensions,
+                    title = stringResource(KMR.strings.mekuri_sandbox_extensions),
+                    subtitle = stringResource(KMR.strings.mekuri_extension_mode_restart),
+                    onValueChanged = {
+                        requestedSandboxMode = it
+                        false
+                    },
+                ),
+                Preference.PreferenceItem.InfoPreference(
+                    stringResource(
+                        if (sandboxModeActive) KMR.strings.mekuri_sandbox_mode_active
+                        else KMR.strings.mekuri_legacy_mode_active,
+                    ),
+                ),
+                // KMK <--
                 Preference.PreferenceItem.ListPreference(
                     preference = extensionInstallerPref,
+                    enabled = !sandboxModeActive,
                     entries = extensionInstallerPref.entries
                         .filter {
                             // TODO: allow private option in stable versions once URL handling is more fleshed out

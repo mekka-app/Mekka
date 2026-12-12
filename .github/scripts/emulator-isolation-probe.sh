@@ -34,3 +34,15 @@ output=$(timeout 120s adb shell am instrument -w -r \
     app.mekka.dev.test/androidx.test.runner.AndroidJUnitRunner 2>&1)
 printf '%s\n' "$output"
 grep -Eq 'OK \(2 tests\)' <<< "$output"
+
+# Verify the mode is snapshotted per process and defaults to sandbox. Each
+# instrumentation invocation starts a fresh app process after the previous one.
+for test in defaultSandboxAndRequestLegacy legacyAfterRestartAndRequestSandbox sandboxAfterRestart; do
+    stage="extension mode: $test"
+    adb shell am force-stop app.mekka.dev
+    output=$(timeout 120s adb shell am instrument -w -r \
+        -e class "app.mekuri.extension.mode.ExtensionModeAndroidTest#$test" \
+        app.mekka.dev.test/androidx.test.runner.AndroidJUnitRunner 2>&1)
+    printf '%s\\n' "$output"
+    grep -Eq 'OK \(1 test\)' <<< "$output"
+done

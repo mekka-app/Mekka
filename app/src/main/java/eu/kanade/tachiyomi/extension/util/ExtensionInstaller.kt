@@ -20,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.launch
 import logcat.LogPriority
@@ -60,6 +61,9 @@ internal class ExtensionInstaller(
      * @param extension The extension to install.
      */
     fun downloadAndInstall(url: String, extension: Extension): Flow<InstallStep> {
+        // KMK -->
+        if (ExtensionLoader.sandboxModeActive) return flowOf(InstallStep.Error)
+        // KMK <--
         val pkgName = extension.pkgName +
             // KMK -->
             "_${extension.signatureHash}"

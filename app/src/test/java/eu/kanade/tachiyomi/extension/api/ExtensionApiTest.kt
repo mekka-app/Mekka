@@ -50,6 +50,7 @@ class ExtensionApiTest {
         // Reading the installed extensions needs the package manager; none are installed here.
         mockkObject(ExtensionLoader)
         every { ExtensionLoader.loadExtensions(any()) } returns emptyList()
+        every { ExtensionLoader.sandboxModeActive } returns false
         coEvery { refreshExtensionStores() } returns emptyList()
         coEvery { repository.fetchExtensions(any()) } returns FetchedExtensions()
     }
@@ -81,6 +82,14 @@ class ExtensionApiTest {
         ExtensionApi().checkForUpdates(context)
 
         coVerify { extensionManager.warnAboutChangedStores(listOf(refreshed, fetched)) }
+    }
+
+    @Test
+    fun `sandbox mode never polls legacy extension repositories`() = runTest {
+        every { ExtensionLoader.sandboxModeActive } returns true
+        ExtensionApi().checkForUpdates(context)
+        coVerify(exactly = 0) { refreshExtensionStores() }
+        coVerify(exactly = 0) { repository.fetchExtensions(any()) }
     }
 
     private fun store(indexUrl: String) = ExtensionStore(

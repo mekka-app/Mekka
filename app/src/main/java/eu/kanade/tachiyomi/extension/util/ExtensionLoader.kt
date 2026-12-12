@@ -47,6 +47,11 @@ internal object ExtensionLoader {
     private val trustExtension: TrustExtension by injectLazy()
 
     // KMK -->
+    // Legacy classes cannot be unloaded safely. Mode changes only take effect in a fresh process.
+    val sandboxModeActive: Boolean by lazy { preferences.sandboxExtensions.get() }
+    // KMK <--
+
+    // KMK -->
     private val getExtensionStores: GetExtensionStores by injectLazy()
     // KMK <--
 
@@ -76,6 +81,9 @@ internal object ExtensionLoader {
     private fun getPrivateExtensionDir(context: Context) = File(context.filesDir, "exts")
 
     fun installPrivateExtensionFile(context: Context, file: File): Boolean {
+        // KMK -->
+        if (sandboxModeActive) return false
+        // KMK <--
         val extension = context.packageManager.getPackageArchiveInfo(file.absolutePath, PACKAGE_FLAGS)
             ?.takeIf { isPackageAnExtension(it) } ?: return false
         val currentExtension = getExtensionPackageInfoFromPkgName(context, extension.packageName)
@@ -146,6 +154,9 @@ internal object ExtensionLoader {
      * @param context The application context.
      */
     fun loadExtensions(context: Context): List<LoadResult> {
+        // KMK -->
+        if (sandboxModeActive) return emptyList()
+        // KMK <--
         val pkgManager = context.packageManager
 
         val installedPkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -213,6 +224,9 @@ internal object ExtensionLoader {
      * contains the required feature flag before trying to load it.
      */
     suspend fun loadExtensionFromPkgName(context: Context, pkgName: String): LoadResult {
+        // KMK -->
+        if (sandboxModeActive) return LoadResult.Error
+        // KMK <--
         val extensionPackage = getExtensionInfoFromPkgName(context, pkgName)
         if (extensionPackage == null) {
             logcat(LogPriority.ERROR) { "Extension package is not found ($pkgName)" }

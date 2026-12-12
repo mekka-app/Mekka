@@ -44,6 +44,9 @@ class ExtensionsScreenModel(
     private val getExtensions: GetExtensionsByType = Injekt.get(),
 ) : StateScreenModel<ExtensionsScreenModel.State>(State()) {
 
+    // KMK -->
+    val sandboxModeActive = extensionManager.sandboxModeActive
+    // KMK <--
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
 
     init {

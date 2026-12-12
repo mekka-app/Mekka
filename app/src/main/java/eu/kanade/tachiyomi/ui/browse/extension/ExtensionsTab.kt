@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.browse.extension
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined._18UpRating
 import androidx.compose.material3.AlertDialog
@@ -14,7 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.ExtensionScreen
@@ -76,42 +80,50 @@ fun extensionsTab(
             BackHandler(enabled = state.searchQuery != null) {
                 extensionsScreenModel.search(null)
             }
-            ExtensionScreen(
-                state = state,
-                contentPadding = contentPadding,
-                searchQuery = state.searchQuery,
-                onLongClickItem = { extension ->
-                    when (extension) {
-                        is Extension.Available -> extensionsScreenModel.installExtension(extension)
-                        else -> {
-                            if (context.isPackageInstalled(extension.pkgName)) {
-                                extensionsScreenModel.uninstallExtension(extension)
-                            } else {
-                                privateExtensionToUninstall = extension
+            // KMK -->
+            if (extensionsScreenModel.sandboxModeActive) {
+                Box(Modifier.padding(contentPadding).padding(24.dp)) {
+                    Text(stringResource(KMR.strings.mekuri_sandbox_unavailable_page))
+                }
+            } else {
+                ExtensionScreen(
+                    state = state,
+                    contentPadding = contentPadding,
+                    searchQuery = state.searchQuery,
+                    onLongClickItem = { extension ->
+                        when (extension) {
+                            is Extension.Available -> extensionsScreenModel.installExtension(extension)
+                            else -> {
+                                if (context.isPackageInstalled(extension.pkgName)) {
+                                    extensionsScreenModel.uninstallExtension(extension)
+                                } else {
+                                    privateExtensionToUninstall = extension
+                                }
                             }
                         }
-                    }
-                },
-                onClickItemCancel = extensionsScreenModel::cancelInstallUpdateExtension,
-                onClickUpdateAll = extensionsScreenModel::updateAllExtensions,
-                onOpenWebView = { extension ->
-                    extension.sources.getOrNull(0)?.let {
-                        navigator.push(
-                            WebViewScreen(
-                                url = it.baseUrl,
-                                initialTitle = it.name,
-                                sourceId = it.id,
-                            ),
-                        )
-                    }
-                },
-                onInstallExtension = extensionsScreenModel::installExtension,
-                onOpenExtension = { navigator.push(ExtensionDetailsScreen(it.pkgName)) },
-                onTrustExtension = { extensionsScreenModel.trustExtension(it) },
-                onUninstallExtension = { extensionsScreenModel.uninstallExtension(it) },
-                onUpdateExtension = extensionsScreenModel::updateExtension,
-                onRefresh = extensionsScreenModel::findAvailableExtensions,
-            )
+                    },
+                    onClickItemCancel = extensionsScreenModel::cancelInstallUpdateExtension,
+                    onClickUpdateAll = extensionsScreenModel::updateAllExtensions,
+                    onOpenWebView = { extension ->
+                        extension.sources.getOrNull(0)?.let {
+                            navigator.push(
+                                WebViewScreen(
+                                    url = it.baseUrl,
+                                    initialTitle = it.name,
+                                    sourceId = it.id,
+                                ),
+                            )
+                        }
+                    },
+                    onInstallExtension = extensionsScreenModel::installExtension,
+                    onOpenExtension = { navigator.push(ExtensionDetailsScreen(it.pkgName)) },
+                    onTrustExtension = { extensionsScreenModel.trustExtension(it) },
+                    onUninstallExtension = { extensionsScreenModel.uninstallExtension(it) },
+                    onUpdateExtension = extensionsScreenModel::updateExtension,
+                    onRefresh = extensionsScreenModel::findAvailableExtensions,
+                )
+            }
+            // KMK <--
 
             privateExtensionToUninstall?.let { extension ->
                 ExtensionUninstallConfirmation(
