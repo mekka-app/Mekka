@@ -320,6 +320,7 @@ dependencies {
     // Tests
     // KMK -->
     androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     // KMK <--
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.junit.platform.launcher)
