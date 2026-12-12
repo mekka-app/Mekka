@@ -58,10 +58,13 @@ class RestrictedExtensionNetworkTest {
     @Test
     fun `requests refuse local DNS answers before connecting`() {
         val lookups = AtomicInteger()
-        val network = RestrictedExtensionNetwork(setOf("example.com"), Dns {
-            lookups.incrementAndGet()
-            listOf(InetAddress.getByName("127.0.0.1"))
-        })
+        val network = RestrictedExtensionNetwork(
+            setOf("example.com"),
+            Dns {
+                lookups.incrementAndGet()
+                listOf(InetAddress.getByName("127.0.0.1"))
+            },
+        )
         assertThrows(IllegalArgumentException::class.java) { network.get("https://notexample.com/") }
         lookups.get() shouldBe 0
         assertThrows(UnknownHostException::class.java) { network.get("https://example.com/") }
