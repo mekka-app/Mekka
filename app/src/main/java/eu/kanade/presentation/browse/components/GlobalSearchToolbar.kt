@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -26,11 +27,13 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SourceFilter
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -52,6 +55,7 @@ fun GlobalSearchToolbar(
     toggleSelectionMode: () -> Unit,
     isRunning: Boolean,
     hasPinnedSources: Boolean,
+    onTrackerSearch: (() -> Unit)? = null,
     // KMK <--
 ) {
     Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
@@ -66,9 +70,17 @@ fun GlobalSearchToolbar(
                 // KMK -->
                 actions = {
                     AppBarActions(
-                        actions = persistentListOf(
+                        actions = persistentListOf<AppBar.AppBarAction>(
                             bulkSelectionButton(isRunning, toggleSelectionMode),
-                        ),
+                        ).let { actions ->
+                            if (onTrackerSearch == null) actions else actions.add(
+                                AppBar.Action(
+                                    title = stringResource(KMR.strings.mekuri_tracker_search),
+                                    icon = Icons.Outlined.Search,
+                                    onClick = onTrackerSearch,
+                                ),
+                            )
+                        },
                     )
                 },
                 // KMK <--

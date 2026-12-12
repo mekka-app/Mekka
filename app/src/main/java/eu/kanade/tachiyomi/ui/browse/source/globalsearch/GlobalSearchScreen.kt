@@ -108,6 +108,7 @@ class GlobalSearchScreen(
                 // KMK -->
                 bulkFavoriteScreenModel = bulkFavoriteScreenModel,
                 hasPinnedSources = screenModel.hasPinnedSources(),
+                onTrackerSearch = { navigator.push(TrackerDiscoveryScreen(state.searchQuery.orEmpty())) },
                 // KMK <--
             )
         }

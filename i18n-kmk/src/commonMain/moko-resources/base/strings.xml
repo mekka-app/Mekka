@@ -248,4 +248,10 @@
     <string name="mekuri_extension_order_description">Extensions at the top are searched first. Sources in the same extension share its priority.</string>
     <string name="mekuri_move_up">Move up</string>
     <string name="mekuri_move_down">Move down</string>
+    <string name="mekuri_tracker_search">Search tracking sites</string>
+    <string name="mekuri_tracker_search_hint">Search a tracking site for manga, then view details or find it in your sources.</string>
+    <string name="mekuri_tracker_login_required">Log in to a tracking service in Settings to search it here.</string>
+    <string name="mekuri_find_sources">Find in sources</string>
+    <string name="mekuri_open_tracker">Open tracking site</string>
+    <string name="mekuri_tracker_search_error">Could not search this tracking site. Check your connection and account.</string>
 </resources>

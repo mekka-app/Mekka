@@ -8,6 +8,7 @@ upstream history, see [Komikku's changelog](.github/UPSTREAM_CHANGELOG.md).
 ### Improve
 - Adopt the Mekuri name and new user-provided app icon.
 - Set extension search priority from the Extensions screen.
+- Search logged-in tracking sites, inspect results, and look for their titles in enabled sources.
 
 ## [r2] - 2026-12-11
 
