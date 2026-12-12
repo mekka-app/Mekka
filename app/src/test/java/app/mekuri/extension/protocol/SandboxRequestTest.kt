@@ -25,7 +25,7 @@ class SandboxRequestTest {
     @Test
     fun `encodes each operation with the matching response type`() {
         val operations = listOf(
-            SandboxRequest.Sources to SandboxResponse.Kind.SOURCES,
+            SandboxRequest.Sources() to SandboxResponse.Kind.SOURCES,
             SandboxRequest.Popular(1, 1) to SandboxResponse.Kind.MANGA_PAGE,
             SandboxRequest.Latest(1, 1) to SandboxResponse.Kind.MANGA_PAGE,
             SandboxRequest.Search(1, 1, "") to SandboxResponse.Kind.MANGA_PAGE,

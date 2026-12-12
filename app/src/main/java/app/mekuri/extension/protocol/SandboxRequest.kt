@@ -60,7 +60,7 @@ internal object SandboxRequest {
 
     @Serializable
     @SerialName("sources")
-    data object Sources : Request {
+    class Sources : Request {
         override val version: Int = 1
         override val responseKind get() = SandboxResponse.Kind.SOURCES
     }
