@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.mekuri.extension.network.RestrictedExtensionNetwork
+import app.mekuri.extension.network.ScopedExtensionNetwork
 import app.mekuri.extension.packageformat.PrivatePackageStore
 import app.mekuri.extension.packageformat.TestPackageFactory
 import app.mekuri.extension.protocol.SandboxResponse
@@ -19,6 +20,7 @@ import okhttp3.Dns
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,6 +99,7 @@ class IsolationProbeTest {
                     setOf("example.com"),
                     Dns { listOf(InetAddress.getByName("127.0.0.1")) },
                 )
+                val networkSession = ScopedExtensionNetwork(expectedUid, restrictedNetwork, maxRequests = 2)
                 val broker = object : INetworkProbe.Stub() {
                     override fun get(url: String): ByteArray {
                         val callingUid = Binder.getCallingUid()
@@ -104,7 +107,7 @@ class IsolationProbeTest {
                         check(callingUid == expectedUid) { "Unexpected broker caller" }
                         brokerCalls.incrementAndGet()
                         val answer = try {
-                            restrictedNetwork.get(url)
+                            networkSession.get(url)
                             "allowed"
                         } catch (_: IllegalArgumentException) {
                             "denied"
@@ -119,7 +122,11 @@ class IsolationProbeTest {
                     ParcelFileDescriptor.AutoCloseOutputStream(writeFd).use { it.write(verifiedDex) }
                 }
                 thread(name = "isolation-test-dex-writer") { writer.run() }
-                val result = readFd.use { probe.executeTestDex(it, secret.absolutePath, server.localPort, broker) }
+                val result = try {
+                    readFd.use { probe.executeTestDex(it, secret.absolutePath, server.localPort, broker) }
+                } finally {
+                    networkSession.revoke()
+                }
                 writer.get(10, TimeUnit.SECONDS)
                 val validated = SandboxResponse.decode(requireNotNull(result), SandboxResponse.Kind.PAGES) as SandboxResponse.Pages
                 assertTrue(
@@ -128,6 +135,7 @@ class IsolationProbeTest {
                 )
                 assertTrue("Expected two broker calls", brokerCalls.get() == 2)
                 assertTrue("Broker was not called by the isolated UID", callerUids.all { it == expectedUid })
+                assertThrows(IOException::class.java) { networkSession.get("https://example.com/") }
             }
         } finally {
             if (bound) context.unbindService(connection)

@@ -1,5 +1,6 @@
 package app.mekuri.extension.network
 
+import okhttp3.Call
 import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -32,6 +33,9 @@ internal class RestrictedExtensionNetwork(
     }
     private val policy = ExtensionNetworkPolicy(allowedHosts)
     private val concurrentCalls = Semaphore(4)
+    private val callLock = Any()
+    private val activeCalls = mutableSetOf<Call>()
+    private var closed = false
     private val client = OkHttpClient.Builder()
         .proxy(Proxy.NO_PROXY)
         .dns(Dns { host -> policy.checkedLookup(host, resolver) })
@@ -46,17 +50,33 @@ internal class RestrictedExtensionNetwork(
     fun get(url: String): ByteArray {
         val parsed = policy.checkUrl(url)
         if (!concurrentCalls.tryAcquire()) throw IOException("Extension network request limit reached")
+        var call: Call? = null
         try {
             val request = Request.Builder().url(parsed).get().build()
-            return client.newCall(request).execute().use { response ->
+            val current = synchronized(callLock) {
+                if (closed) throw IOException("Extension network session closed")
+                client.newCall(request).also { activeCalls.add(it) }
+            }
+            call = current
+            return current.execute().use { response ->
                 if (!response.isSuccessful) throw IOException("Extension network request failed: ${response.code}")
                 val body = response.body
                 if (body.contentLength() > maxResponseBytes) throw IOException("Extension response too large")
                 body.byteStream().use { input -> readBoundedResponse(input, maxResponseBytes) }
             }
         } finally {
+            synchronized(callLock) { call?.let { activeCalls.remove(it) } }
             concurrentCalls.release()
         }
+    }
+
+    /** Permanently closes this client and cancels any calls already in flight. */
+    fun close() {
+        val calls = synchronized(callLock) {
+            closed = true
+            activeCalls.toList()
+        }
+        calls.forEach(Call::cancel)
     }
 
     companion object {

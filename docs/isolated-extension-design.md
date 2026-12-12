@@ -37,9 +37,10 @@ prototype, so common redirecting hosting arrangements need additional work.
 `RestrictedExtensionNetwork` is also experimental and unconnected to production
 IPC. It permits only explicitly authorized HTTPS hosts, rejects non-public DNS
 answers and redirects, uses no shared cookies or credentials, and bounds responses
-and concurrency. Its debug-only IPC test is not a complete broker: authorization
-lifecycle, revocation, rate limits, DNS and platform adversarial testing, media,
-and authentication remain unfinished.
+and concurrency. A scoped guard checks the caller UID, caps requests, and revokes
+and cancels calls; a debug-only IPC test exercises it. This is not a complete
+broker: production session lifecycle, persistent grants, time-based rate limits,
+DNS and platform adversarial testing, media, and authentication remain unfinished.
 
 These checks do not provide a hardware-backed rollback counter or protection
 against code already running under the host UID. Existing legacy extensions can

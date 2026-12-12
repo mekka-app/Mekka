@@ -72,6 +72,32 @@ class RestrictedExtensionNetworkTest {
     }
 
     @Test
+    fun `session authenticates the calling UID limits requests and revokes access`() {
+        val caller = AtomicInteger(123)
+        val lookups = AtomicInteger()
+        val network = RestrictedExtensionNetwork(
+            setOf("example.com"),
+            Dns {
+                lookups.incrementAndGet()
+                listOf(InetAddress.getByName("127.0.0.1"))
+            },
+        )
+        val session = ScopedExtensionNetwork(123, network, maxRequests = 2) { caller.get() }
+        caller.set(456)
+        assertThrows(SecurityException::class.java) { session.get("https://example.com/") }
+        lookups.get() shouldBe 0
+        caller.set(123)
+        assertThrows(IllegalArgumentException::class.java) { session.get("https://other.example/") }
+        assertThrows(UnknownHostException::class.java) { session.get("https://example.com/") }
+        assertThrows(IOException::class.java) { session.get("https://example.com/") }
+        lookups.get() shouldBe 1
+        session.revoke()
+        assertThrows(IOException::class.java) { session.get("https://example.com/") }
+        assertThrows(IOException::class.java) { network.get("https://example.com/") }
+        lookups.get() shouldBe 1
+    }
+
+    @Test
     fun `response byte limit is enforced even without a content length`() {
         val maximum = ByteArray(1024 * 1024) { 42 }
         RestrictedExtensionNetwork.readBoundedResponse(ByteArrayInputStream(maximum)).size shouldBe maximum.size
