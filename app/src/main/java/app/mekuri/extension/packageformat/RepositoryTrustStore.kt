@@ -70,7 +70,9 @@ internal class RepositoryTrustStore(private val directory: File) {
     /** Returning from this method means any in-progress trusted operation has finished. */
     fun revoke(id: String): Boolean = locked {
         val record = file(id)
-        if (!record.exists()) false else {
+        if (!record.exists()) {
+            false
+        } else {
             check(record.delete()) { "Unable to revoke repository" }
             true
         }
