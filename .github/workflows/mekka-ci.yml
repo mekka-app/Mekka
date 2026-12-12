@@ -37,7 +37,11 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew assembleDebug
       - name: Run unit tests
-        run: .github/scripts/run-gradle-check.sh testDebugUnitTest
+        run: |
+          if ! .github/scripts/run-gradle-check.sh testDebugUnitTest; then
+            python3 .github/scripts/report-test-failures.py
+            exit 1
+          fi
       - name: Verify SQLDelight migrations
         run: ./gradlew verifySqlDelightMigration
       - name: Upload debug APK
