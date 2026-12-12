@@ -45,6 +45,9 @@ include(":i18n-sy")
 include(":macrobenchmark")
 include(":presentation-core")
 include(":presentation-widget")
+// KMK -->
+include(":sandbox-sdk")
+// KMK <--
 include(":source-api")
 include(":source-local")
 include(":telemetry")

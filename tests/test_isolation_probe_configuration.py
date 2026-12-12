@@ -19,7 +19,9 @@ class IsolationProbeConfigurationTest(unittest.TestCase):
         self.assertEqual(probes[0].get(ANDROID + "process"), ":isolation_probe")
         main = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
         self.assertFalse(any(s.get(ANDROID + "name") == SERVICE for s in main.findall("application/service")))
-        self.assertFalse((ROOT / "app/src/main/aidl/app/mekuri/isolation/IIsolationProbe.aidl").exists())
+        for name in ("IIsolationProbe.aidl", "INetworkProbe.aidl"):
+            self.assertFalse((ROOT / "app/src/main/aidl/app/mekuri/isolation" / name).exists())
+            self.assertTrue((ROOT / "app/src/debug/aidl/app/mekuri/isolation" / name).exists())
 
     def test_host_bootstrap_skip_is_debug_and_process_specific(self):
         app = (ROOT / "app/src/main/java/eu/kanade/tachiyomi/App.kt").read_text()

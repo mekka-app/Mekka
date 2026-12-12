@@ -199,6 +199,9 @@ dependencies {
     implementation(projects.core.archive)
     implementation(projects.core.common)
     implementation(projects.coreMetadata)
+    // KMK -->
+    implementation(projects.sandboxSdk)
+    // KMK <--
     implementation(projects.sourceApi)
     implementation(projects.sourceLocal)
     implementation(projects.data)

@@ -2,7 +2,8 @@
 
 Status: **not implemented**. A debug-only isolated-process probe and Android
 instrumentation test load a controlled fixture from the instrumentation APK into the
-isolated process; they do not expose an extension API or change the release installer. Existing private extensions are stored in Mekuri's
+isolated process through the experimental `sandbox-sdk` interface and a debug-only
+network callback; they do not expose a production extension API or change the release installer. Existing private extensions are stored in Mekuri's
 private directory but are loaded into the app process and have the app's
 permissions. They must not be described as isolated or automatically migrated
 into an unverified sandbox. The release workflow deliberately blocks r3 and later
@@ -28,6 +29,13 @@ packages, rejects non-increasing versions and signer changes, and replaces the
 verified archive with a same-directory atomic rename under a file lock. It
 re-verifies on read. Repository authentication, key enrollment/revocation,
 network downloads, scheduling, UI, migration and execution are not implemented.
+
+`RestrictedExtensionNetwork` is also experimental and unconnected to production
+IPC. It permits only explicitly authorized HTTPS hosts, rejects non-public DNS
+answers and redirects, uses no shared cookies or credentials, and bounds responses
+and concurrency. Its debug-only IPC test is not a complete broker: authorization
+lifecycle, revocation, rate limits, DNS and platform adversarial testing, media,
+and authentication remain unfinished.
 
 These checks do not provide a hardware-backed rollback counter or protection
 against code already running under the host UID. Existing legacy extensions can

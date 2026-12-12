@@ -4,27 +4,33 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Binder
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.mekuri.extension.network.RestrictedExtensionNetwork
 import app.mekuri.extension.packageformat.PrivatePackageStore
 import app.mekuri.extension.packageformat.TestPackageFactory
+import okhttp3.Dns
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.security.KeyPairGenerator
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipFile
 import kotlin.concurrent.thread
 
@@ -83,14 +89,43 @@ class IsolationProbeTest {
                 store.install(TestPackageFactory.create(packages, id, 1, dex, keys), id, keys.public)
                 val verifiedDex = requireNotNull(store.load(id, keys.public)).payload
                 assertArrayEquals(dex, verifiedDex)
+                val expectedUid = probe.processUid
+                val callerUids = ConcurrentLinkedQueue<Int>()
+                val brokerCalls = AtomicInteger()
+                val restrictedNetwork = RestrictedExtensionNetwork(
+                    setOf("example.com"),
+                    Dns { listOf(InetAddress.getByName("127.0.0.1")) },
+                )
+                val broker = object : INetworkProbe.Stub() {
+                    override fun get(url: String): ByteArray {
+                        val callingUid = Binder.getCallingUid()
+                        callerUids.add(callingUid)
+                        check(callingUid == expectedUid) { "Unexpected broker caller" }
+                        brokerCalls.incrementAndGet()
+                        val answer = try {
+                            restrictedNetwork.get(url)
+                            "allowed"
+                        } catch (_: IllegalArgumentException) {
+                            "denied"
+                        } catch (_: IOException) {
+                            "denied"
+                        }
+                        return answer.toByteArray()
+                    }
+                }
                 val (readFd, writeFd) = ParcelFileDescriptor.createPipe()
                 val writer = FutureTask {
                     ParcelFileDescriptor.AutoCloseOutputStream(writeFd).use { it.write(verifiedDex) }
                 }
                 thread(name = "isolation-test-dex-writer") { writer.run() }
-                val result = readFd.use { probe.executeTestDex(it, secret.absolutePath, server.localPort) }
+                val result = readFd.use { probe.executeTestDex(it, secret.absolutePath, server.localPort, broker) }
                 writer.get(10, TimeUnit.SECONDS)
-                assertTrue("Foreign dex did not run under the isolated UID: $result (dex bytes: ${dex.size})", result == "fixture:${probe.processUid}:false:false")
+                assertTrue(
+                    "Foreign dex did not run under the isolated UID: $result (dex bytes: ${dex.size})",
+                    result == "fixture:$expectedUid:false:false:denied:denied",
+                )
+                assertTrue("Expected two broker calls", brokerCalls.get() == 2)
+                assertTrue("Broker was not called by the isolated UID", callerUids.all { it == expectedUid })
             }
         } finally {
             if (bound) context.unbindService(connection)

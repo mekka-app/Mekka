@@ -8,6 +8,8 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.util.Log
+import app.mekuri.sdk.SandboxExtensionV1
+import app.mekuri.sdk.SandboxNetwork
 import dalvik.system.InMemoryDexClassLoader
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -35,7 +37,12 @@ class IsolationProbeService : Service() {
             true
         }.getOrDefault(false)
 
-        override fun executeTestDex(dexFd: ParcelFileDescriptor, path: String, port: Int): String {
+        override fun executeTestDex(
+            dexFd: ParcelFileDescriptor,
+            path: String,
+            port: Int,
+            network: INetworkProbe,
+        ): String {
             Log.e("IsolationProbe", "Received test dex")
             val dex = ParcelFileDescriptor.AutoCloseInputStream(dexFd).use { input ->
                 val out = ByteArrayOutputStream()
@@ -53,8 +60,11 @@ class IsolationProbeService : Service() {
                 val loader = InMemoryDexClassLoader(ByteBuffer.wrap(dex), classLoader)
                 val fixture = loader.loadClass("app.mekuri.isolation.UntrustedDexFixture")
                 check(fixture.classLoader === loader) { "Fixture was not loaded from test dex" }
-                val result = fixture.getMethod("run", String::class.java, Int::class.javaPrimitiveType)
-                    .invoke(null, path, port) as String
+                val extension = fixture.getDeclaredConstructor().newInstance() as SandboxExtensionV1
+                val client = object : SandboxNetwork {
+                    override fun get(url: String): ByteArray = network.get(url)
+                }
+                val result = extension.invoke("$path\n$port", client)
                 Log.e("IsolationProbe", "Fixture result: $result")
                 result
             } catch (e: Exception) {

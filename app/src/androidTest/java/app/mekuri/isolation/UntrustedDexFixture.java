@@ -1,13 +1,20 @@
 package app.mekuri.isolation;
 
 import android.os.Process;
+import app.mekuri.sdk.SandboxExtensionV1;
+import app.mekuri.sdk.SandboxNetwork;
 import java.io.FileInputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 
 /** Compiled only into the test APK, then loaded as foreign dex in the probe process. */
-public final class UntrustedDexFixture {
-    public static String run(String path, int port) {
+public final class UntrustedDexFixture implements SandboxExtensionV1 {
+    @Override
+    public String invoke(String request, SandboxNetwork network) throws Exception {
+        String[] arguments = request.split("\n", 2);
+        String path = arguments[0];
+        int port = Integer.parseInt(arguments[1]);
         boolean read = false;
         try (FileInputStream input = new FileInputStream(path)) {
             input.read();
@@ -20,6 +27,8 @@ public final class UntrustedDexFixture {
             connected = true;
         } catch (Exception ignored) {
         }
-        return "fixture:" + Process.myUid() + ":" + read + ":" + connected;
+        String forbiddenHost = new String(network.get("https://unauthorized.example/"), StandardCharsets.UTF_8);
+        String forbiddenAddress = new String(network.get("https://example.com/"), StandardCharsets.UTF_8);
+        return "fixture:" + Process.myUid() + ":" + read + ":" + connected + ":" + forbiddenHost + ":" + forbiddenAddress;
     }
 }
