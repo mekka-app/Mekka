@@ -19,6 +19,56 @@ import java.util.zip.ZipOutputStream
 @RunWith(AndroidJUnit4::class)
 class PrivatePackageStoreAndroidTest {
     @Test
+    fun confirmedRepositoryCanInstallOneVerifiedPrivatePackage() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = context.cacheDir.resolve("trusted-repository-${System.nanoTime()}")
+        check(directory.mkdirs())
+        try {
+            val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            val id = "test.example.source"
+            val repositoryId = "test.example.repository"
+            val archive = TestPackageFactory.create(directory, id, 1, "payload".toByteArray(), keys).readBytes()
+            val digest = MessageDigest.getInstance("SHA-256").digest(archive).joinToString("") { "%02x".format(it) }
+            val index = """{"format":1,"id":"$repositoryId","sequence":1,"packages":[{"id":"$id","version":1,"sha256":"$digest","url":"https://example.com/package"}]}""".toByteArray()
+            val signature = Signature.getInstance("SHA256withRSA").run {
+                initSign(keys.private)
+                update(index)
+                sign()
+            }
+            var download = "corrupted".toByteArray()
+            val trust = RepositoryTrustStore(directory.resolve("trust"))
+            val packages = PrivatePackageStore(directory.resolve("private"))
+            val manager = TrustedSandboxRepositories(trust, directory.resolve("state"), packages) { url ->
+                when (url) {
+                    "https://example.com/index" -> index
+                    "https://example.com/signature" -> signature
+                    else -> download
+                }
+            }
+            assertThrows(IllegalStateException::class.java) { manager.install(repositoryId, id) }
+            val repo = RepositoryTrustStore.Repository(
+                repositoryId,
+                "https://example.com/index",
+                "https://example.com/signature",
+                setOf("example.com"),
+                keys.public,
+            )
+            trust.enroll(repo, RepositoryTrustStore.fingerprint(keys.public))
+            assertThrows(IllegalArgumentException::class.java) { manager.install(repositoryId, id) }
+            assertEquals(null, packages.load(id, keys.public))
+            download = archive
+            assertThrows(IllegalArgumentException::class.java) { manager.install(repositoryId, "test.example.notlisted") }
+            assertEquals(1L, manager.install(repositoryId, id).version)
+            assertArrayEquals("payload".toByteArray(), packages.load(id, keys.public)!!.payload)
+            assertThrows(IllegalStateException::class.java) { manager.install(repositoryId, id) }
+            assertEquals(true, trust.revoke(repositoryId))
+            assertThrows(IllegalStateException::class.java) { manager.update(repositoryId) }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun signedRepositoryUpdateCanRetryAfterFailedDownload() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val directory = context.cacheDir.resolve("repository-test-${System.nanoTime()}")

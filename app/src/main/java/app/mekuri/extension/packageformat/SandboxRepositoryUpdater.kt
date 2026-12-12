@@ -30,7 +30,45 @@ internal class SandboxRepositoryUpdater(
         require(directory.isDirectory || directory.mkdirs()) { "Cannot create repository state directory" }
     }
 
-    fun update(indexUrl: String, signatureUrl: String, repositoryId: String, trustedKey: PublicKey): Result {
+    fun update(indexUrl: String, signatureUrl: String, repositoryId: String, trustedKey: PublicKey): Result =
+        withVerifiedIndex(indexUrl, signatureUrl, repositoryId, trustedKey) { index ->
+            val updated = mutableListOf<String>()
+            val failed = mutableMapOf<String, Exception>()
+            index.packages.forEach { entry ->
+                try {
+                    val installed = packages.load(entry.id, trustedKey) ?: return@forEach
+                    if (entry.version == installed.manifest.version) return@forEach
+                    require(entry.version > installed.manifest.version) { "Package downgrade rejected" }
+                    installEntry(entry, trustedKey, installed.manifest.version)
+                    updated += entry.id
+                } catch (e: Exception) {
+                    failed[entry.id] = e
+                }
+            }
+            Result(updated, failed)
+        }
+
+    /** First installation requires an explicit ID from a verified index; it never installs a whole repository. */
+    fun install(
+        indexUrl: String,
+        signatureUrl: String,
+        repositoryId: String,
+        trustedKey: PublicKey,
+        packageId: String,
+    ): SignedExtensionPackage.Manifest = withVerifiedIndex(indexUrl, signatureUrl, repositoryId, trustedKey) { index ->
+        require(SignedExtensionPackage.isValidId(packageId)) { "Invalid package ID" }
+        check(packages.load(packageId, trustedKey) == null) { "Package already installed" }
+        val entry = requireNotNull(index.packages.singleOrNull { it.id == packageId }) { "Package is not in the signed index" }
+        installEntry(entry, trustedKey, null)
+    }
+
+    private fun <T> withVerifiedIndex(
+        indexUrl: String,
+        signatureUrl: String,
+        repositoryId: String,
+        trustedKey: PublicKey,
+        block: (SignedRepositoryIndex.Index) -> T,
+    ): T {
         require(SignedExtensionPackage.isValidId(repositoryId)) { "Invalid repository ID" }
         val indexBytes = fetch(indexUrl)
         val signature = fetch(signatureUrl)
@@ -40,34 +78,29 @@ internal class SandboxRepositoryUpdater(
         return synchronized(processLock) {
             FileOutputStream(File(directory, ".$repositoryId.lock"), true).channel.use { channel ->
                 channel.lock().use {
-                    // Record the index first, so a failed package download cannot make a replay acceptable.
+                    // Recording before a download prevents replay; the same signed index remains retryable.
                     recordIndex(repositoryId, keyFingerprint, index.sequence, indexFingerprint)
-                    val updated = mutableListOf<String>()
-                    val failed = mutableMapOf<String, Exception>()
-                    index.packages.forEach { entry ->
-                        try {
-                            val installed = packages.load(entry.id, trustedKey) ?: return@forEach
-                            if (entry.version == installed.manifest.version) return@forEach
-                            require(entry.version > installed.manifest.version) { "Package downgrade rejected" }
-                            val archive = fetch(entry.url)
-                            require(sha256(archive) == entry.sha256) { "Package archive digest mismatch" }
-                            val verified = SignedExtensionPackage.verify(archive, entry.id, trustedKey, installed.manifest.version)
-                            require(verified.manifest.version == entry.version) { "Package version differs from index" }
-                            val temporary = Files.createTempFile(directory.toPath(), ".sandbox-download-", ".tmp").toFile()
-                            try {
-                                FileOutputStream(temporary).use { it.write(archive) }
-                                packages.install(temporary, entry.id, trustedKey)
-                            } finally {
-                                temporary.delete()
-                            }
-                            updated += entry.id
-                        } catch (e: Exception) {
-                            failed[entry.id] = e
-                        }
-                    }
-                    Result(updated, failed)
+                    block(index)
                 }
             }
+        }
+    }
+
+    private fun installEntry(
+        entry: SignedRepositoryIndex.Package,
+        trustedKey: PublicKey,
+        previousVersion: Long?,
+    ): SignedExtensionPackage.Manifest {
+        val archive = fetch(entry.url)
+        require(sha256(archive) == entry.sha256) { "Package archive digest mismatch" }
+        val verified = SignedExtensionPackage.verify(archive, entry.id, trustedKey, previousVersion)
+        require(verified.manifest.version == entry.version) { "Package version differs from index" }
+        val temporary = Files.createTempFile(directory.toPath(), ".sandbox-download-", ".tmp").toFile()
+        try {
+            FileOutputStream(temporary).use { it.write(archive) }
+            return packages.install(temporary, entry.id, trustedKey)
+        } finally {
+            temporary.delete()
         }
     }
 

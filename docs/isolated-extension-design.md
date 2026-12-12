@@ -28,10 +28,13 @@ limitation. The production sandbox installer and runtime are not implemented.
 updater. It requires a caller-supplied trusted key, verifies the old and new
 packages, rejects non-increasing versions and signer changes, and replaces the
 verified archive with a same-directory atomic rename under a file lock. It
-re-verifies on read. An experimental one-shot repository updater validates a
-signed index, pins its signer and sequence, and updates only already-installed
-packages signed by the same key. This is not wired into any scheduler or UI;
-key enrollment/revocation, migration and production execution are not implemented.
+re-verifies on read. An experimental repository coordinator can explicitly install one listed package
+or update already-installed packages after validating the signed index and
+pinning its signer and sequence. An experimental trust registry requires explicit
+fingerprint confirmation and serializes revocation with install/update operations.
+It is not wired into any scheduler or UI; interactive key enrollment/revocation,
+migration and production execution are not implemented. Revocation may have to
+wait for ongoing network operations to finish.
 Repository and package downloads are HTTPS-only with no redirects in this
 prototype, so common redirecting hosting arrangements need additional work.
 
