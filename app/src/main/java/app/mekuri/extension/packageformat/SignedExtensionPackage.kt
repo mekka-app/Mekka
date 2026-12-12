@@ -28,12 +28,18 @@ internal object SignedExtensionPackage {
     private val sha256 = Regex("[0-9a-f]{64}")
     private val json = Json { ignoreUnknownKeys = false }
 
-    fun verify(file: File, expectedId: String, trustedKey: PublicKey, currentVersion: Long? = null): Verified {
+    fun isValidId(id: String): Boolean = id.length <= 200 && packageId.matches(id)
+
+    fun readArchive(file: File): ByteArray = file.inputStream().use { it.readBounded(MAX_ARCHIVE_BYTES) }
+
+    fun verify(file: File, expectedId: String, trustedKey: PublicKey, currentVersion: Long? = null): Verified =
+        verify(readArchive(file), expectedId, trustedKey, currentVersion)
+
+    fun verify(archive: ByteArray, expectedId: String, trustedKey: PublicKey, currentVersion: Long? = null): Verified {
+        require(archive.size <= MAX_ARCHIVE_BYTES) { "Package exceeds size limit" }
         require(trustedKey is RSAPublicKey && trustedKey.modulus.bitLength() in 2048..8192) {
             "Trusted signing key must be RSA, between 2048 and 8192 bits"
         }
-        // Read the archive once; callers must use these verified bytes, not reopen an attacker-replaceable file.
-        val archive = file.inputStream().use { it.readBounded(MAX_ARCHIVE_BYTES) }
         val entries = mutableMapOf<String, ByteArray>()
         ZipInputStream(ByteArrayInputStream(archive)).use { zip ->
             while (true) {
@@ -63,7 +69,7 @@ internal object SignedExtensionPackage {
             .onUnmappableCharacter(CodingErrorAction.REPORT)
             .decode(java.nio.ByteBuffer.wrap(manifestBytes)).toString()
         val manifest = json.decodeFromString<Manifest>(manifestText)
-        require(manifest.format == 1 && manifest.id == expectedId && packageId.matches(manifest.id)) {
+        require(manifest.format == 1 && manifest.id == expectedId && isValidId(manifest.id)) {
             "Unsupported package format or identity"
         }
         require(manifest.version > 0 && (currentVersion == null || manifest.version > currentVersion)) {

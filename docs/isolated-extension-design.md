@@ -8,6 +8,21 @@ permissions. They must not be described as isolated or automatically migrated
 into an unverified sandbox. The release workflow deliberately blocks r3 and later
 until the required implementation and end-to-end verification are complete.
 
+## Experimental private package storage
+
+`PrivatePackageStore` is an unconnected storage primitive, not an installer or
+updater. It requires a caller-supplied trusted key, verifies the old and new
+packages, rejects non-increasing versions and signer changes, and replaces the
+verified archive with a same-directory atomic rename under a file lock. It
+re-verifies on read. Repository authentication, key enrollment/revocation,
+network downloads, scheduling, UI, migration and execution are not implemented.
+
+These checks do not provide a hardware-backed rollback counter or protection
+against code already running under the host UID. Existing legacy extensions can
+access app-private files, including these files. The primitive also does not
+claim that a rename is durably committed across sudden power loss on every
+filesystem. It must not be presented as a complete secure update system.
+
 ## Why this is a compatibility change
 
 The current `ExtensionLoader` creates a `ChildFirstPathClassLoader` in the host
