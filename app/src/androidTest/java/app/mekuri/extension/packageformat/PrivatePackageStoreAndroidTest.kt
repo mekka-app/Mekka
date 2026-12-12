@@ -1,0 +1,70 @@
+package app.mekuri.extension.packageformat
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.Signature
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+@RunWith(AndroidJUnit4::class)
+class PrivatePackageStoreAndroidTest {
+    @Test
+    fun verifiedUpdatesAreAtomicAndRejectDowngradeOrSignerChange() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = context.cacheDir.resolve("package-store-test-${System.nanoTime()}")
+        check(directory.mkdirs())
+        try {
+            val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            val otherKeys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            val id = "test.example.source"
+            val store = PrivatePackageStore(directory.resolve("private"))
+            val payload = "first version".toByteArray()
+            store.install(packageFile(directory, id, 1, payload, keys), id, keys.public)
+            assertArrayEquals(payload, store.load(id, keys.public)!!.payload)
+
+            val replacement = "second version".toByteArray()
+            store.install(packageFile(directory, id, 2, replacement, keys), id, keys.public)
+            assertThrows(IllegalArgumentException::class.java) {
+                store.install(packageFile(directory, id, 1, payload, keys), id, keys.public)
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                store.install(packageFile(directory, id, 3, payload, otherKeys), id, otherKeys.public)
+            }
+            val reopened = PrivatePackageStore(directory.resolve("private")).load(id, keys.public)!!
+            assertEquals(2L, reopened.manifest.version)
+            assertArrayEquals(replacement, reopened.payload)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    private fun packageFile(directory: File, id: String, version: Long, payload: ByteArray, keys: KeyPair): File {
+        val digest = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
+        val manifest = """{"format":1,"id":"$id","version":$version,"payloadSha256":"$digest"}""".toByteArray()
+        val signature = Signature.getInstance("SHA256withRSA").run {
+            initSign(keys.private)
+            update(manifest)
+            sign()
+        }
+        return directory.resolve("candidate.zip").also { file ->
+            ZipOutputStream(file.outputStream()).use { zip ->
+                listOf("manifest.json" to manifest, "payload.bin" to payload, "manifest.sig" to signature)
+                    .forEach { (name, bytes) ->
+                        zip.putNextEntry(ZipEntry(name))
+                        zip.write(bytes)
+                        zip.closeEntry()
+                    }
+            }
+        }
+    }
+}

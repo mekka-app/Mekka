@@ -30,7 +30,7 @@ printf '%s\n' "$output"
 # buffers are inaccessible to the shell user; it is not required by the test.
 stage='instrumentation'
 output=$(timeout 120s adb shell am instrument -w -r \
-    -e class app.mekuri.isolation.IsolationProbeTest \
+    -e class app.mekuri.isolation.IsolationProbeTest,app.mekuri.extension.packageformat.PrivatePackageStoreAndroidTest \
     app.mekka.dev.test/androidx.test.runner.AndroidJUnitRunner 2>&1)
 printf '%s\n' "$output"
-grep -Eq 'OK \(1 test\)' <<< "$output"
+grep -Eq 'OK \(2 tests\)' <<< "$output"
