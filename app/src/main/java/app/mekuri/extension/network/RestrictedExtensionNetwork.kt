@@ -22,7 +22,14 @@ import java.util.concurrent.TimeUnit
  * A caller must obtain explicit user authorization for each exact hostname first.
  * No application cookies, credentials, redirects, proxies or caller-supplied headers are used.
  */
-internal class RestrictedExtensionNetwork(allowedHosts: Set<String>, resolver: Dns = Dns.SYSTEM) {
+internal class RestrictedExtensionNetwork(
+    allowedHosts: Set<String>,
+    resolver: Dns = Dns.SYSTEM,
+    private val maxResponseBytes: Int = DEFAULT_MAX_RESPONSE_BYTES,
+) {
+    init {
+        require(maxResponseBytes in 1..MAX_PACKAGE_RESPONSE_BYTES)
+    }
     private val policy = ExtensionNetworkPolicy(allowedHosts)
     private val concurrentCalls = Semaphore(4)
     private val client = OkHttpClient.Builder()
@@ -44,8 +51,8 @@ internal class RestrictedExtensionNetwork(allowedHosts: Set<String>, resolver: D
             return client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("Extension network request failed: ${response.code}")
                 val body = response.body
-                if (body.contentLength() > MAX_RESPONSE_BYTES) throw IOException("Extension response too large")
-                body.byteStream().use { input -> readBoundedResponse(input) }
+                if (body.contentLength() > maxResponseBytes) throw IOException("Extension response too large")
+                body.byteStream().use { input -> readBoundedResponse(input, maxResponseBytes) }
             }
         } finally {
             concurrentCalls.release()
@@ -53,15 +60,17 @@ internal class RestrictedExtensionNetwork(allowedHosts: Set<String>, resolver: D
     }
 
     companion object {
-        private const val MAX_RESPONSE_BYTES = 1024 * 1024
+        private const val DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024
+        const val MAX_PACKAGE_RESPONSE_BYTES = 10 * 1024 * 1024
 
-        internal fun readBoundedResponse(input: InputStream): ByteArray {
+        internal fun readBoundedResponse(input: InputStream, limit: Int = DEFAULT_MAX_RESPONSE_BYTES): ByteArray {
+            require(limit in 1..MAX_PACKAGE_RESPONSE_BYTES)
             val result = ByteArrayOutputStream()
             val buffer = ByteArray(8192)
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
-                if (result.size() + count > MAX_RESPONSE_BYTES) throw IOException("Extension response too large")
+                if (result.size() + count > limit) throw IOException("Extension response too large")
                 result.write(buffer, 0, count)
             }
             return result.toByteArray()

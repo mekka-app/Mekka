@@ -120,6 +120,94 @@ class SignedExtensionPackageTest {
     }
 
     @Test
+    fun `signed repository updates installed packages without installing new ones or accepting replay`() {
+        val store = PrivatePackageStore(temporary.resolve("private").toFile())
+        store.install(archive(manifest(version = 1)), id, key.public)
+        val version2 = archive(manifest(version = 2)).readBytes()
+        val otherId = "example.other.source"
+        val content = mutableMapOf<String, ByteArray>()
+        val downloads = mutableListOf<String>()
+        val updater = SandboxRepositoryUpdater(
+            temporary.resolve("repositories").toFile(),
+            store,
+            setOf("example.com"),
+        ) { url ->
+            downloads += url
+            content.getValue(url)
+        }
+        fun index(sequence: Long, packageUrl: String = "https://example.com/package", signer: KeyPair = key): ByteArray {
+            val digest = MessageDigest.getInstance("SHA-256").digest(version2).joinToString("") { "%02x".format(it) }
+            val bytes = """{"format":1,"id":"example.repository","sequence":$sequence,"packages":[{"id":"$id","version":2,"sha256":"$digest","url":"$packageUrl"},{"id":"$otherId","version":1,"sha256":"$digest","url":"https://example.com/other"}]}""".toByteArray()
+            val signature = Signature.getInstance("SHA256withRSA").run {
+                initSign(signer.private)
+                update(bytes)
+                sign()
+            }
+            content["https://example.com/index"] = bytes
+            content["https://example.com/signature"] = signature
+            content["https://example.com/package"] = version2
+            return bytes
+        }
+        fun update(trusted: KeyPair = key) = updater.update(
+            "https://example.com/index",
+            "https://example.com/signature",
+            "example.repository",
+            trusted.public,
+        )
+        index(10)
+        update().updated shouldBe listOf(id)
+        store.load(id, key.public)!!.manifest.version shouldBe 2
+        store.load(otherId, key.public) shouldBe null
+        ("https://example.com/other" in downloads) shouldBe false
+        update().updated shouldBe emptyList()
+        index(9)
+        assertThrows(IllegalArgumentException::class.java) { update() }
+        index(10, packageUrl = "https://example.com/different")
+        assertThrows(IllegalArgumentException::class.java) { update() }
+        index(11, packageUrl = "https://evil.example/package")
+        assertThrows(IllegalArgumentException::class.java) { update() }
+        val signed = index(11)
+        content["https://example.com/index"] = signed + byteArrayOf(32)
+        assertThrows(IllegalArgumentException::class.java) { update() }
+        val otherKey = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        index(11, signer = otherKey)
+        assertThrows(IllegalArgumentException::class.java) { update(otherKey) }
+        store.load(id, key.public)!!.manifest.version shouldBe 2
+    }
+
+    @Test
+    fun `repository download failure preserves installed package and permits retry of same index`() {
+        val store = PrivatePackageStore(temporary.resolve("private").toFile())
+        store.install(archive(manifest(version = 1)), id, key.public)
+        val goodArchive = archive(manifest(version = 2)).readBytes()
+        val digest = MessageDigest.getInstance("SHA-256").digest(goodArchive).joinToString("") { "%02x".format(it) }
+        val index = """{"format":1,"id":"example.repository","sequence":1,"packages":[{"id":"$id","version":2,"sha256":"$digest","url":"https://example.com/package"}]}""".toByteArray()
+        val signature = Signature.getInstance("SHA256withRSA").run {
+            initSign(key.private)
+            update(index)
+            sign()
+        }
+        var download = "tampered".toByteArray()
+        val updater = SandboxRepositoryUpdater(
+            temporary.resolve("repositories").toFile(),
+            store,
+            setOf("example.com"),
+        ) { url ->
+            when (url) {
+                "https://example.com/index" -> index
+                "https://example.com/signature" -> signature
+                else -> download
+            }
+        }
+        fun update() = updater.update("https://example.com/index", "https://example.com/signature", "example.repository", key.public)
+        update().failed.keys shouldBe setOf(id)
+        store.load(id, key.public)!!.manifest.version shouldBe 1
+        download = goodArchive
+        update().updated shouldBe listOf(id)
+        store.load(id, key.public)!!.manifest.version shouldBe 2
+    }
+
+    @Test
     fun `concurrent stores cannot replace a newer version with an older version`() {
         val directory = temporary.resolve("packages").toFile()
         val first = PrivatePackageStore(directory)

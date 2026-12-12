@@ -27,8 +27,12 @@ limitation. The production sandbox installer and runtime are not implemented.
 updater. It requires a caller-supplied trusted key, verifies the old and new
 packages, rejects non-increasing versions and signer changes, and replaces the
 verified archive with a same-directory atomic rename under a file lock. It
-re-verifies on read. Repository authentication, key enrollment/revocation,
-network downloads, scheduling, UI, migration and execution are not implemented.
+re-verifies on read. An experimental one-shot repository updater validates a
+signed index, pins its signer and sequence, and updates only already-installed
+packages signed by the same key. This is not wired into any scheduler or UI;
+key enrollment/revocation, migration and production execution are not implemented.
+Repository and package downloads are HTTPS-only with no redirects in this
+prototype, so common redirecting hosting arrangements need additional work.
 
 `RestrictedExtensionNetwork` is also experimental and unconnected to production
 IPC. It permits only explicitly authorized HTTPS hosts, rejects non-public DNS
