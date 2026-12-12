@@ -479,6 +479,10 @@ class ExtensionManager(
         }
 
         override fun onPackageUninstalled(pkgName: String) {
+            // KMK -->
+            // A legacy package removal must not erase private packages while sandbox mode is active.
+            if (sandboxModeActive) return
+            // KMK <--
             ExtensionLoader.uninstallPrivateExtension(context, pkgName)
             unregisterExtension(pkgName)
             updatePendingUpdatesCount()
