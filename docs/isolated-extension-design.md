@@ -8,6 +8,16 @@ permissions. They must not be described as isolated or automatically migrated
 into an unverified sandbox. The release workflow deliberately blocks r3 and later
 until the required implementation and end-to-end verification are complete.
 
+## Extension-mode choice
+
+The requested default is sandbox mode. The user may explicitly switch it off to
+use the former APK extension installer and loader, after a clear warning that
+legacy extension code runs with Mekuri's permissions. There must be no automatic
+fallback from sandbox to legacy mode. A mode change must terminate or restart
+any already-running extension code before the new mode is presented as active;
+old packages, library data and source IDs must be preserved. The mode setting
+and the sandbox runtime are not yet wired into the production installer.
+
 ## Experimental private package storage
 
 `PrivatePackageStore` is an unconnected storage primitive, not an installer or
