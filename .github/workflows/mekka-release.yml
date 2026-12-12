@@ -35,6 +35,12 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^r[1-9][0-9]*$ ]]
           test "${#RELEASE_TAG}" -le 11
           (( ${RELEASE_TAG#r} <= 2100000000 ))
+          # Remove this gate only after the isolated extension runtime, private
+          # installation and automatic updates are implemented and verified.
+          if (( ${RELEASE_TAG#r} >= 3 )); then
+            echo 'r3 and later are blocked: isolated extensions and automatic updates are not complete.' >&2
+            exit 1
+          fi
           if git show-ref --verify --quiet "refs/tags/$RELEASE_TAG"; then
             echo "Tag already exists; refusing to overwrite it." >&2
             exit 1

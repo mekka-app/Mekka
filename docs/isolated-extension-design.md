@@ -5,7 +5,8 @@ instrumentation test have been added; they do not load third-party code, expose
 an extension API, or change the release installer. Existing private extensions are stored in Mekuri's
 private directory but are loaded into the app process and have the app's
 permissions. They must not be described as isolated or automatically migrated
-into an unverified sandbox.
+into an unverified sandbox. The release workflow deliberately blocks r3 and later
+until the required implementation and end-to-end verification are complete.
 
 ## Why this is a compatibility change
 

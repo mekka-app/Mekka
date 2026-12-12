@@ -26,7 +26,8 @@ mapfile -t test_apks < <(find app/build/outputs/apk/androidTest/debug -maxdepth 
 stage='installing test app'
 output=$(adb install -r "${test_apks[0]}" 2>&1)
 printf '%s\n' "$output"
-adb logcat -c
+# Clearing every log buffer can fail on older Android images because some
+# buffers are inaccessible to the shell user; it is not required by the test.
 stage='instrumentation'
 output=$(timeout 120s adb shell am instrument -w -r \
     -e class app.mekuri.isolation.IsolationProbeTest \
