@@ -261,5 +261,5 @@
     <string name="mekuri_extension_mode_restart">Changes apply after fully restarting Mekuri. Until then, the previous mode remains active.</string>
     <string name="mekuri_legacy_extensions_warning">Legacy extensions run with Mekuri\'s permissions and may be visible to other apps, depending on the installer. Restart Mekuri to use the legacy extension method.</string>
     <string name="mekuri_sandbox_unavailable_warning">The sandbox runtime is not ready yet. After restarting, legacy extensions will not load and sandbox extensions will be unavailable. Legacy code already running remains active until restart.</string>
-    <string name="mekuri_sandbox_unavailable_page">Sandbox extensions are not available yet. No legacy extensions are loaded in this mode. To use the previous extension method, turn off Sandbox extensions in Settings → Advanced → Extensions, then restart Mekuri.</string>
+    <string name="mekuri_sandbox_unavailable_page">Sandbox extensions are not available yet. No legacy extensions are loaded in this mode. Previously system-installed extensions remain visible to other apps until removed. To use the previous extension method, turn off Sandbox extensions in Settings → Advanced → Extensions, then restart Mekuri.</string>
 </resources>

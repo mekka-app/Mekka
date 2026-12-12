@@ -33,7 +33,7 @@ output=$(timeout 120s adb shell am instrument -w -r \
     -e class app.mekuri.isolation.IsolationProbeTest,app.mekuri.extension.packageformat.PrivatePackageStoreAndroidTest \
     app.mekka.dev.test/androidx.test.runner.AndroidJUnitRunner 2>&1)
 printf '%s\n' "$output"
-grep -Eq 'OK \(2 tests\)' <<< "$output"
+grep -Eq 'OK \(3 tests\)' <<< "$output"
 
 # Verify the mode is snapshotted per process and defaults to sandbox. Each
 # instrumentation invocation starts a fresh app process after the previous one.

@@ -19,6 +19,43 @@ import java.util.zip.ZipOutputStream
 @RunWith(AndroidJUnit4::class)
 class PrivatePackageStoreAndroidTest {
     @Test
+    fun signedRepositoryUpdateCanRetryAfterFailedDownload() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = context.cacheDir.resolve("repository-test-${System.nanoTime()}")
+        check(directory.mkdirs())
+        try {
+            val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            val id = "test.example.source"
+            val store = PrivatePackageStore(directory.resolve("private"))
+            store.install(TestPackageFactory.create(directory, id, 1, "one".toByteArray(), keys), id, keys.public)
+            val archive = TestPackageFactory.create(directory, id, 2, "two".toByteArray(), keys).readBytes()
+            val digest = MessageDigest.getInstance("SHA-256").digest(archive).joinToString("") { "%02x".format(it) }
+            val index = """{"format":1,"id":"test.example.repository","sequence":7,"packages":[{"id":"$id","version":2,"sha256":"$digest","url":"https://example.com/package"}]}""".toByteArray()
+            val signature = Signature.getInstance("SHA256withRSA").run {
+                initSign(keys.private)
+                update(index)
+                sign()
+            }
+            var download = "corrupt".toByteArray()
+            val updater = SandboxRepositoryUpdater(directory.resolve("repo"), store, setOf("example.com")) { url ->
+                when (url) {
+                    "https://example.com/index" -> index
+                    "https://example.com/signature" -> signature
+                    else -> download
+                }
+            }
+            fun update() = updater.update("https://example.com/index", "https://example.com/signature", "test.example.repository", keys.public)
+            assertEquals(setOf(id), update().failed.keys)
+            assertEquals(1L, store.load(id, keys.public)!!.manifest.version)
+            download = archive
+            assertEquals(listOf(id), update().updated)
+            assertEquals(2L, store.load(id, keys.public)!!.manifest.version)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun verifiedUpdatesAreAtomicAndRejectDowngradeOrSignerChange() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val directory = context.cacheDir.resolve("package-store-test-${System.nanoTime()}")
