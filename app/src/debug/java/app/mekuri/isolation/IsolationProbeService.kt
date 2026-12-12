@@ -5,13 +5,17 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.Process
+import dalvik.system.InMemoryDexClassLoader
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.nio.ByteBuffer
 
 // KMK -->
-/** Debug-only process-boundary test. It cannot load or execute extensions. */
+/** Debug-only process-boundary test. It does not implement an extension runtime. */
 class IsolationProbeService : Service() {
     private val probe = object : IIsolationProbe.Stub() {
         override fun getProcessUid() = Process.myUid()
@@ -29,6 +33,25 @@ class IsolationProbeService : Service() {
             Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 2000) }
             true
         }.getOrDefault(false)
+
+        override fun executeTestDex(dexFd: ParcelFileDescriptor, path: String, port: Int): String {
+            val dex = ParcelFileDescriptor.AutoCloseInputStream(dexFd).use { input ->
+                val out = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    require(out.size() + count <= 8 * 1024 * 1024) { "Test dex too large" }
+                    out.write(buffer, 0, count)
+                }
+                out.toByteArray()
+            }
+            val loader = InMemoryDexClassLoader(ByteBuffer.wrap(dex), classLoader)
+            val fixture = loader.loadClass("app.mekuri.isolation.UntrustedDexFixture")
+            check(fixture.classLoader === loader) { "Fixture was not loaded from test dex" }
+            return fixture.getMethod("run", String::class.java, Int::class.javaPrimitiveType)
+                .invoke(null, path, port) as String
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder = probe

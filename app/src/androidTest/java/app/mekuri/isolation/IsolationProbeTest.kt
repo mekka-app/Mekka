@@ -5,19 +5,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipFile
+import kotlin.concurrent.thread
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class IsolationProbeTest {
@@ -53,6 +58,22 @@ class IsolationProbeTest {
                 Socket("127.0.0.1", server.localPort).use { }
                 server.accept().close()
                 assertFalse("Probe could connect to a host socket", probe.canConnectLoopback(server.localPort))
+
+                // The fixture is compiled into the instrumentation APK, not the app APK.
+                // Passing its dex through a pipe avoids binder's transaction-size limit and
+                // avoids exposing the host's private filesystem to the isolated process.
+                val testApk = InstrumentationRegistry.getInstrumentation().context.applicationInfo.sourceDir
+                val dex = ZipFile(testApk).use { zip ->
+                    zip.getInputStream(requireNotNull(zip.getEntry("classes.dex"))).use { it.readBytes() }
+                }
+                val (readFd, writeFd) = ParcelFileDescriptor.createPipe()
+                val writer = FutureTask {
+                    ParcelFileDescriptor.AutoCloseOutputStream(writeFd).use { it.write(dex) }
+                }
+                thread(name = "isolation-test-dex-writer") { writer.run() }
+                val result = readFd.use { probe.executeTestDex(it, secret.absolutePath, server.localPort) }
+                writer.get(10, TimeUnit.SECONDS)
+                assertTrue("Foreign dex did not run under the isolated UID: $result", result == "fixture:${probe.processUid}:false:false")
             }
         } finally {
             if (bound) context.unbindService(connection)
