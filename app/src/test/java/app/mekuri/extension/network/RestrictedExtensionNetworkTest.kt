@@ -82,7 +82,10 @@ class RestrictedExtensionNetworkTest {
                 listOf(InetAddress.getByName("127.0.0.1"))
             },
         )
-        val session = ScopedExtensionNetwork(123, network, maxRequests = 2) { caller.get() }
+        assertThrows(IllegalArgumentException::class.java) {
+            ScopedExtensionNetwork(123, network, maxRequests = 2, hostUid = 123) { caller.get() }
+        }
+        val session = ScopedExtensionNetwork(123, network, maxRequests = 2, hostUid = 100) { caller.get() }
         caller.set(456)
         assertThrows(SecurityException::class.java) { session.get("https://example.com/") }
         lookups.get() shouldBe 0

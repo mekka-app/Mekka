@@ -1,6 +1,7 @@
 package app.mekuri.extension.network
 
 import android.os.Binder
+import android.os.Process
 import java.io.IOException
 
 // KMK -->
@@ -12,6 +13,7 @@ internal class ScopedExtensionNetwork(
     private val expectedUid: Int,
     private val network: RestrictedExtensionNetwork,
     private val maxRequests: Int = 128,
+    private val hostUid: Int = Process.myUid(),
     private val callingUid: () -> Int = Binder::getCallingUid,
 ) {
     private val lock = Any()
@@ -19,7 +21,7 @@ internal class ScopedExtensionNetwork(
     private var requests = 0
 
     init {
-        require(expectedUid >= 0 && maxRequests in 1..128)
+        require(expectedUid >= 0 && hostUid >= 0 && expectedUid != hostUid && maxRequests in 1..128)
     }
 
     fun get(url: String): ByteArray {
