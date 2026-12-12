@@ -4,8 +4,11 @@ import io.kotest.matchers.shouldBe
 import okhttp3.Dns
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.io.IOException
 import java.net.InetAddress
 import java.net.UnknownHostException
+import java.util.concurrent.atomic.AtomicInteger
 
 class RestrictedExtensionNetworkTest {
     private val policy = ExtensionNetworkPolicy(setOf("example.com", "cdn.example.com"))
@@ -50,6 +53,28 @@ class RestrictedExtensionNetworkTest {
         answers = emptyList()
         assertThrows(UnknownHostException::class.java) { policy.checkedLookup("example.com", resolver) }
         assertThrows(UnknownHostException::class.java) { policy.checkedLookup("evil.test", resolver) }
+    }
+
+    @Test
+    fun `requests refuse local DNS answers before connecting`() {
+        val lookups = AtomicInteger()
+        val network = RestrictedExtensionNetwork(setOf("example.com"), Dns {
+            lookups.incrementAndGet()
+            listOf(InetAddress.getByName("127.0.0.1"))
+        })
+        assertThrows(IllegalArgumentException::class.java) { network.get("https://notexample.com/") }
+        lookups.get() shouldBe 0
+        assertThrows(UnknownHostException::class.java) { network.get("https://example.com/") }
+        lookups.get() shouldBe 1
+    }
+
+    @Test
+    fun `response byte limit is enforced even without a content length`() {
+        val maximum = ByteArray(1024 * 1024) { 42 }
+        RestrictedExtensionNetwork.readBoundedResponse(ByteArrayInputStream(maximum)).size shouldBe maximum.size
+        assertThrows(IOException::class.java) {
+            RestrictedExtensionNetwork.readBoundedResponse(ByteArrayInputStream(maximum + byteArrayOf(1)))
+        }
     }
 
     @Test

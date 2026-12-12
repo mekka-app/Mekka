@@ -7,6 +7,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -44,25 +45,27 @@ internal class RestrictedExtensionNetwork(allowedHosts: Set<String>, resolver: D
                 if (!response.isSuccessful) throw IOException("Extension network request failed: ${response.code}")
                 val body = response.body
                 if (body.contentLength() > MAX_RESPONSE_BYTES) throw IOException("Extension response too large")
-                body.byteStream().use { input ->
-                    val result = ByteArrayOutputStream()
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        if (result.size() + count > MAX_RESPONSE_BYTES) throw IOException("Extension response too large")
-                        result.write(buffer, 0, count)
-                    }
-                    result.toByteArray()
-                }
+                body.byteStream().use { input -> readBoundedResponse(input) }
             }
         } finally {
             concurrentCalls.release()
         }
     }
 
-    private companion object {
-        const val MAX_RESPONSE_BYTES = 1024 * 1024
+    companion object {
+        private const val MAX_RESPONSE_BYTES = 1024 * 1024
+
+        internal fun readBoundedResponse(input: InputStream): ByteArray {
+            val result = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (result.size() + count > MAX_RESPONSE_BYTES) throw IOException("Extension response too large")
+                result.write(buffer, 0, count)
+            }
+            return result.toByteArray()
+        }
     }
 }
 

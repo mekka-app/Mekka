@@ -500,8 +500,11 @@ object SettingsAdvancedScreen : SearchableSettings {
                 text = {
                     Text(
                         stringResource(
-                            if (requested) KMR.strings.mekuri_sandbox_unavailable_warning
-                            else KMR.strings.mekuri_legacy_extensions_warning,
+                            if (requested) {
+                                KMR.strings.mekuri_sandbox_unavailable_warning
+                            } else {
+                                KMR.strings.mekuri_legacy_extensions_warning
+                            },
                         ),
                     )
                 },
@@ -561,8 +564,11 @@ object SettingsAdvancedScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.InfoPreference(
                     stringResource(
-                        if (sandboxModeActive) KMR.strings.mekuri_sandbox_mode_active
-                        else KMR.strings.mekuri_legacy_mode_active,
+                        if (sandboxModeActive) {
+                            KMR.strings.mekuri_sandbox_mode_active
+                        } else {
+                            KMR.strings.mekuri_legacy_mode_active
+                        },
                     ),
                 ),
                 // KMK <--
