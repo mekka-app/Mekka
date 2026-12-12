@@ -34,20 +34,32 @@ internal class TrustedSandboxRepositories(
     fun updateAll(): BatchResult {
         val failed = mutableSetOf<String>()
         val updated = mutableMapOf<String, List<String>>()
-        trust.ids().forEach { id ->
-            if (Thread.currentThread().isInterrupted) throw InterruptedException("Repository updates cancelled")
+        checkInterrupted()
+        val ids = try {
+            trust.ids()
+        } catch (e: java.nio.channels.FileLockInterruptionException) {
+            Thread.currentThread().interrupt()
+            throw InterruptedException("Repository updates cancelled").apply { initCause(e) }
+        }
+        ids.forEach { id ->
+            checkInterrupted()
             try {
                 val result = update(id)
                 if (result.failed.isNotEmpty()) failed += id
                 if (result.updated.isNotEmpty()) updated[id] = result.updated
             } catch (e: InterruptedException) {
                 throw e
-            } catch (_: Exception) {
-                if (Thread.currentThread().isInterrupted) throw InterruptedException("Repository updates cancelled")
+            } catch (e: Exception) {
+                if (e is java.nio.channels.FileLockInterruptionException) Thread.currentThread().interrupt()
+                checkInterrupted()
                 failed += id
             }
         }
         return BatchResult(updated, failed)
+    }
+
+    private fun checkInterrupted() {
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("Repository updates cancelled")
     }
 
     data class BatchResult(val updated: Map<String, List<String>>, val failed: Set<String>)
