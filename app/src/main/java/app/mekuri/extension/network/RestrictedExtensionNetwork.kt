@@ -120,7 +120,7 @@ internal class ExtensionNetworkPolicy(allowedHosts: Set<String>) {
                         a == 192 && b == 168 -> false
                         a == 192 && b == 0 && c in setOf(0, 2) -> false
                         a == 192 && b == 88 && c == 99 -> false
-                        a == 198 && (b in 18..19 || b == 51 && c == 100) -> false
+                        a == 198 && (b in 18..19 || (b == 51 && c == 100)) -> false
                         a == 203 && b == 0 && c == 113 -> false
                         else -> true
                     }
