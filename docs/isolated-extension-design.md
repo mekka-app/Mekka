@@ -32,9 +32,12 @@ re-verifies on read. An experimental repository coordinator can explicitly insta
 or update already-installed packages after validating the signed index and
 pinning its signer and sequence. An experimental trust registry requires explicit
 fingerprint confirmation and serializes revocation with install/update operations.
-It is not wired into any scheduler or UI; interactive key enrollment/revocation,
-migration and production execution are not implemented. Revocation may have to
-wait for ongoing network operations to finish.
+An experimental periodic WorkManager worker can update all trusted repositories,
+but scheduling is intentionally not enabled until the installer and trust UI are
+integrated. Interactive key enrollment/revocation, migration and production
+execution are not implemented. Revocation may have to wait for ongoing network
+operations to finish; WorkManager scheduling and cancellation still need on-device
+end-to-end tests.
 Repository and package downloads are HTTPS-only with no redirects in this
 prototype, so common redirecting hosting arrangements need additional work.
 

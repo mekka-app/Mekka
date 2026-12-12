@@ -35,6 +35,7 @@ internal class SandboxRepositoryUpdater(
             val updated = mutableListOf<String>()
             val failed = mutableMapOf<String, Exception>()
             index.packages.forEach { entry ->
+                checkInterrupted()
                 try {
                     val installed = packages.load(entry.id, trustedKey) ?: return@forEach
                     if (entry.version == installed.manifest.version) return@forEach
@@ -42,6 +43,7 @@ internal class SandboxRepositoryUpdater(
                     installEntry(entry, trustedKey, installed.manifest.version)
                     updated += entry.id
                 } catch (e: Exception) {
+                    checkInterrupted()
                     failed[entry.id] = e
                 }
             }
@@ -105,10 +107,16 @@ internal class SandboxRepositoryUpdater(
     }
 
     private fun fetch(url: String): ByteArray {
+        checkInterrupted()
         policy.checkUrl(url)
         val bytes = fetchOverride?.invoke(url) ?: network.get(url)
+        checkInterrupted()
         require(bytes.size <= RestrictedExtensionNetwork.MAX_PACKAGE_RESPONSE_BYTES) { "Repository response too large" }
         return bytes
+    }
+
+    private fun checkInterrupted() {
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("Repository operation cancelled")
     }
 
     private fun recordIndex(id: String, key: String, sequence: Long, digest: String) {

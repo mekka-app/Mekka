@@ -61,6 +61,7 @@ class PrivatePackageStoreAndroidTest {
             assertEquals(1L, manager.install(repositoryId, id).version)
             assertArrayEquals("payload".toByteArray(), packages.load(id, keys.public)!!.payload)
             assertThrows(IllegalStateException::class.java) { manager.install(repositoryId, id) }
+            assertEquals(emptySet<String>(), manager.updateAll().failed)
             assertEquals(true, trust.revoke(repositoryId))
             assertThrows(IllegalStateException::class.java) { manager.update(repositoryId) }
         } finally {

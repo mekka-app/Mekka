@@ -30,6 +30,28 @@ internal class TrustedSandboxRepositories(
             updater(repository).update(repository.indexUrl, repository.signatureUrl, repository.id, repository.key)
         }
 
+    /** Refresh every enrolled repository, without installing new packages. */
+    fun updateAll(): BatchResult {
+        val failed = mutableSetOf<String>()
+        val updated = mutableMapOf<String, List<String>>()
+        trust.ids().forEach { id ->
+            if (Thread.currentThread().isInterrupted) throw InterruptedException("Repository updates cancelled")
+            try {
+                val result = update(id)
+                if (result.failed.isNotEmpty()) failed += id
+                if (result.updated.isNotEmpty()) updated[id] = result.updated
+            } catch (e: InterruptedException) {
+                throw e
+            } catch (_: Exception) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException("Repository updates cancelled")
+                failed += id
+            }
+        }
+        return BatchResult(updated, failed)
+    }
+
+    data class BatchResult(val updated: Map<String, List<String>>, val failed: Set<String>)
+
     private fun updater(repository: RepositoryTrustStore.Repository) = SandboxRepositoryUpdater(
         repositoryState,
         packages,

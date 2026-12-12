@@ -208,6 +208,56 @@ class SignedExtensionPackageTest {
     }
 
     @Test
+    fun `trusted update batch retries failures and never installs new packages`() {
+        val packages = PrivatePackageStore(temporary.resolve("private").toFile())
+        packages.install(archive(manifest(version = 1)), id, key.public)
+        val version2 = archive(manifest(version = 2)).readBytes()
+        val digest = MessageDigest.getInstance("SHA-256").digest(version2).joinToString("") { "%02x".format(it) }
+        val index = """{"format":1,"id":"example.repository","sequence":1,"packages":[{"id":"$id","version":2,"sha256":"$digest","url":"https://example.com/package"}]}""".toByteArray()
+        val signature = Signature.getInstance("SHA256withRSA").run {
+            initSign(key.private)
+            update(index)
+            sign()
+        }
+        val trust = RepositoryTrustStore(temporary.resolve("trust").toFile())
+        val repository = RepositoryTrustStore.Repository(
+            "example.repository",
+            "https://example.com/index",
+            "https://example.com/signature",
+            setOf("example.com"),
+            key.public,
+        )
+        val badRepository = repository.copy(id = "bad.repository", indexUrl = "https://example.com/missing")
+        val fingerprint = RepositoryTrustStore.fingerprint(key.public)
+        trust.enroll(repository, fingerprint)
+        trust.enroll(badRepository, fingerprint)
+        var download = "bad".toByteArray()
+        val manager = TrustedSandboxRepositories(trust, temporary.resolve("repositories").toFile(), packages) { url ->
+            when (url) {
+                repository.indexUrl -> index
+                repository.signatureUrl -> signature
+                "https://example.com/package" -> download
+                else -> throw java.io.IOException("offline")
+            }
+        }
+        manager.updateAll().failed shouldBe setOf(repository.id, badRepository.id)
+        packages.load(id, key.public)!!.manifest.version shouldBe 1
+        download = version2
+        val result = manager.updateAll()
+        result.updated shouldBe mapOf(repository.id to listOf(id))
+        result.failed shouldBe setOf(badRepository.id)
+        packages.load(id, key.public)!!.manifest.version shouldBe 2
+        trust.revoke(badRepository.id)
+        manager.updateAll().failed shouldBe emptySet()
+        try {
+            Thread.currentThread().interrupt()
+            assertThrows(InterruptedException::class.java) { manager.updateAll() }
+        } finally {
+            Thread.interrupted()
+        }
+    }
+
+    @Test
     fun `concurrent stores cannot replace a newer version with an older version`() {
         val directory = temporary.resolve("packages").toFile()
         val first = PrivatePackageStore(directory)
