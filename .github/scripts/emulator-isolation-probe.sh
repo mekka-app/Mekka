@@ -8,7 +8,7 @@ diagnostics() {
     if (( status != 0 )); then
         local details="Isolation probe failed during $stage: $output"
         local logs
-        logs=$(adb logcat -d -v brief AndroidRuntime:E '*:S' | tail -80 || true)
+        logs=$(adb logcat -d -v brief AndroidRuntime:E IsolationProbe:E '*:S' | tail -80 || true)
         details+=$'\n'$logs
         details=${details//'%'/'%25'}
         details=${details//$'\r'/'%0D'}

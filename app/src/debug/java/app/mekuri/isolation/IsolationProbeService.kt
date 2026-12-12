@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.util.Log
 import dalvik.system.InMemoryDexClassLoader
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -35,6 +36,7 @@ class IsolationProbeService : Service() {
         }.getOrDefault(false)
 
         override fun executeTestDex(dexFd: ParcelFileDescriptor, path: String, port: Int): String {
+            Log.e("IsolationProbe", "Received test dex")
             val dex = ParcelFileDescriptor.AutoCloseInputStream(dexFd).use { input ->
                 val out = ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
@@ -46,11 +48,14 @@ class IsolationProbeService : Service() {
                 }
                 out.toByteArray()
             }
+            Log.e("IsolationProbe", "Read ${dex.size} dex bytes")
             val loader = InMemoryDexClassLoader(ByteBuffer.wrap(dex), classLoader)
             val fixture = loader.loadClass("app.mekuri.isolation.UntrustedDexFixture")
             check(fixture.classLoader === loader) { "Fixture was not loaded from test dex" }
-            return fixture.getMethod("run", String::class.java, Int::class.javaPrimitiveType)
+            val result = fixture.getMethod("run", String::class.java, Int::class.javaPrimitiveType)
                 .invoke(null, path, port) as String
+            Log.e("IsolationProbe", "Fixture result: $result")
+            return result
         }
     }
 

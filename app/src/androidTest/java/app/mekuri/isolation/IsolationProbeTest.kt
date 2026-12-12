@@ -73,7 +73,7 @@ class IsolationProbeTest {
                 thread(name = "isolation-test-dex-writer") { writer.run() }
                 val result = readFd.use { probe.executeTestDex(it, secret.absolutePath, server.localPort) }
                 writer.get(10, TimeUnit.SECONDS)
-                assertTrue("Foreign dex did not run under the isolated UID: $result", result == "fixture:${probe.processUid}:false:false")
+                assertTrue("Foreign dex did not run under the isolated UID: $result (dex bytes: ${dex.size})", result == "fixture:${probe.processUid}:false:false")
             }
         } finally {
             if (bound) context.unbindService(connection)
