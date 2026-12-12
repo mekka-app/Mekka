@@ -15,6 +15,7 @@ import app.mekuri.extension.network.RestrictedExtensionNetwork
 import app.mekuri.extension.network.ScopedExtensionNetwork
 import app.mekuri.extension.packageformat.PrivatePackageStore
 import app.mekuri.extension.packageformat.TestPackageFactory
+import app.mekuri.extension.protocol.SandboxRequest
 import app.mekuri.extension.protocol.SandboxResponse
 import okhttp3.Dns
 import org.junit.Assert.assertEquals
@@ -58,8 +59,7 @@ class ExtensionProcessAndroidTest {
             fun invoke(request: String, timeout: Long = 15_000) = supervisor.invoke(
                 id,
                 keys.public,
-                request,
-                SandboxResponse.Kind.PAGES,
+                SandboxRequest.Pages(1, request),
                 setOf("example.com"),
                 timeout,
             ) as SandboxResponse.Pages
@@ -71,7 +71,7 @@ class ExtensionProcessAndroidTest {
             assertEquals(listOf("ok"), invoke("supervisor-ok").pages)
             val wrong = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
             assertThrows(Exception::class.java) {
-                supervisor.invoke(id, wrong.public, "supervisor-ok", SandboxResponse.Kind.PAGES, setOf("example.com"))
+                supervisor.invoke(id, wrong.public, SandboxRequest.Pages(1, "supervisor-ok"), setOf("example.com"))
             }
         } finally {
             directory.deleteRecursively()

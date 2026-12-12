@@ -11,6 +11,7 @@ import android.os.Process
 import app.mekuri.extension.network.RestrictedExtensionNetwork
 import app.mekuri.extension.network.ScopedExtensionNetwork
 import app.mekuri.extension.packageformat.PrivatePackageStore
+import app.mekuri.extension.protocol.SandboxRequest
 import app.mekuri.extension.protocol.SandboxResponse
 import java.io.IOException
 import java.security.PublicKey
@@ -39,10 +40,21 @@ internal class ExtensionProcessSupervisor(
     fun invoke(
         id: String,
         trustedKey: PublicKey,
+        request: SandboxRequest.Request,
+        allowedHosts: Set<String>,
+        timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    ): SandboxResponse.Result {
+        val encoded = SandboxRequest.encode(request)
+        return invokeRaw(id, trustedKey, encoded.payload, encoded.responseKind, allowedHosts, timeoutMillis)
+    }
+
+    private fun invokeRaw(
+        id: String,
+        trustedKey: PublicKey,
         request: String,
         expected: SandboxResponse.Kind,
         allowedHosts: Set<String>,
-        timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+        timeoutMillis: Long,
     ): SandboxResponse.Result {
         check(Looper.myLooper() != Looper.getMainLooper()) { "Sandbox execution must not block the main thread" }
         require(timeoutMillis in 1..MAX_TIMEOUT_MILLIS)

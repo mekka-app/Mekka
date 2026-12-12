@@ -12,10 +12,10 @@ import java.nio.charset.StandardCharsets;
 public final class EntryPoint implements SandboxExtensionV1 {
     @Override
     public String invoke(String request, SandboxNetwork network) throws Exception {
-        if (request.equals("supervisor-ok")) {
+        if (request.contains("\"ref\":\"supervisor-ok\"")) {
             return "{\"type\":\"pages\",\"version\":1,\"pages\":[\"ok\"]}";
         }
-        if (request.equals("supervisor-denied")) {
+        if (request.contains("\"ref\":\"supervisor-denied\"")) {
             try {
                 network.get("https://unauthorized.example/");
                 throw new IllegalStateException("host unexpectedly granted request");
@@ -23,10 +23,10 @@ public final class EntryPoint implements SandboxExtensionV1 {
                 return "{\"type\":\"pages\",\"version\":1,\"pages\":[\"denied\"]}";
             }
         }
-        if (request.equals("supervisor-invalid")) {
+        if (request.contains("\"ref\":\"supervisor-invalid\"")) {
             return "not-json";
         }
-        if (request.equals("supervisor-hang")) {
+        if (request.contains("\"ref\":\"supervisor-hang\"")) {
             while (true) {
                 Thread.sleep(1000);
             }
