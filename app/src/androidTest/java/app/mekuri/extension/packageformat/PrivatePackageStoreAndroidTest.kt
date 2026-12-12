@@ -29,16 +29,16 @@ class PrivatePackageStoreAndroidTest {
             val id = "test.example.source"
             val store = PrivatePackageStore(directory.resolve("private"))
             val payload = "first version".toByteArray()
-            store.install(packageFile(directory, id, 1, payload, keys), id, keys.public)
+            store.install(TestPackageFactory.create(directory, id, 1, payload, keys), id, keys.public)
             assertArrayEquals(payload, store.load(id, keys.public)!!.payload)
 
             val replacement = "second version".toByteArray()
-            store.install(packageFile(directory, id, 2, replacement, keys), id, keys.public)
+            store.install(TestPackageFactory.create(directory, id, 2, replacement, keys), id, keys.public)
             assertThrows(IllegalArgumentException::class.java) {
-                store.install(packageFile(directory, id, 1, payload, keys), id, keys.public)
+                store.install(TestPackageFactory.create(directory, id, 1, payload, keys), id, keys.public)
             }
             assertThrows(IllegalArgumentException::class.java) {
-                store.install(packageFile(directory, id, 3, payload, otherKeys), id, otherKeys.public)
+                store.install(TestPackageFactory.create(directory, id, 3, payload, otherKeys), id, otherKeys.public)
             }
             val reopened = PrivatePackageStore(directory.resolve("private")).load(id, keys.public)!!
             assertEquals(2L, reopened.manifest.version)
@@ -47,8 +47,11 @@ class PrivatePackageStoreAndroidTest {
             directory.deleteRecursively()
         }
     }
+}
 
-    private fun packageFile(directory: File, id: String, version: Long, payload: ByteArray, keys: KeyPair): File {
+/** Creates a controlled signed package for instrumentation tests only. */
+internal object TestPackageFactory {
+    fun create(directory: File, id: String, version: Long, payload: ByteArray, keys: KeyPair): File {
         val digest = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
         val manifest = """{"format":1,"id":"$id","version":$version,"payloadSha256":"$digest"}""".toByteArray()
         val signature = Signature.getInstance("SHA256withRSA").run {

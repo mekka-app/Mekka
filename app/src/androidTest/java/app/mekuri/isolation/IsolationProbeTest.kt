@@ -10,6 +10,9 @@ import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.mekuri.extension.packageformat.PrivatePackageStore
+import app.mekuri.extension.packageformat.TestPackageFactory
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -18,6 +21,7 @@ import org.junit.runner.RunWith
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.security.KeyPairGenerator
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -30,6 +34,8 @@ class IsolationProbeTest {
     fun isolatedProcessCannotReadHostFilesOrOpenSockets() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val secret = context.cacheDir.resolve("isolation-probe-secret.txt")
+        val packages = context.cacheDir.resolve("isolation-fixture-${System.nanoTime()}")
+        check(packages.mkdirs())
         secret.writeText("host-only-test-data")
         var service: IIsolationProbe? = null
         val connected = CountDownLatch(1)
@@ -69,9 +75,17 @@ class IsolationProbeTest {
                     dexEntries.map { entry -> zip.getInputStream(entry).use { it.readBytes() } }
                         .first { bytes -> bytes.toString(Charsets.ISO_8859_1).contains(fixtureMarker.toString(Charsets.ISO_8859_1)) }
                 }
+                // Install a test-signed package, then pass only its reverified payload.
+                // The test key is generated locally and is never a production trust decision.
+                val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+                val id = "test.example.fixture"
+                val store = PrivatePackageStore(packages.resolve("private"))
+                store.install(TestPackageFactory.create(packages, id, 1, dex, keys), id, keys.public)
+                val verifiedDex = requireNotNull(store.load(id, keys.public)).payload
+                assertArrayEquals(dex, verifiedDex)
                 val (readFd, writeFd) = ParcelFileDescriptor.createPipe()
                 val writer = FutureTask {
-                    ParcelFileDescriptor.AutoCloseOutputStream(writeFd).use { it.write(dex) }
+                    ParcelFileDescriptor.AutoCloseOutputStream(writeFd).use { it.write(verifiedDex) }
                 }
                 thread(name = "isolation-test-dex-writer") { writer.run() }
                 val result = readFd.use { probe.executeTestDex(it, secret.absolutePath, server.localPort) }
@@ -81,6 +95,7 @@ class IsolationProbeTest {
         } finally {
             if (bound) context.unbindService(connection)
             secret.delete()
+            packages.deleteRecursively()
         }
     }
 }
