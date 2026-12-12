@@ -7,6 +7,12 @@ if [[ $# != 3 || ! $1 =~ ^r[1-9][0-9]*$ ]]; then
     exit 1
 fi
 tag=$1
+if (( ${#tag} > 11 || ${tag#r} > 2100000000 )); then
+    echo 'Release tag is outside the supported Android version range.' >&2
+    exit 1
+fi
+brand=Mekka
+if (( ${tag#r} >= 3 )); then brand=Mekuri; fi
 input=$2
 output=$3
 : "${ANDROID_HOME:?ANDROID_HOME must point to the Android SDK}"
@@ -41,11 +47,11 @@ for abi in arm64-v8a universal; do
     stage="signing $abi"
     "$apksigner" sign --ks "$tmp/release.jks" --ks-key-alias "$MEKKA_KEY_ALIAS" \
         --ks-pass env:MEKKA_KEYSTORE_PASSWORD --key-pass env:MEKKA_KEY_PASSWORD \
-        --out "$output/Mekka-$abi-$tag.apk" "$tmp/$abi-aligned.apk"
+        --out "$output/$brand-$abi-$tag.apk" "$tmp/$abi-aligned.apk"
     stage="checking alignment for $abi"
-    "$zipalign" -c -P 16 4 "$output/Mekka-$abi-$tag.apk"
+    "$zipalign" -c -P 16 4 "$output/$brand-$abi-$tag.apk"
     stage="verifying signature for $abi"
-    verification=$("$apksigner" verify --verbose --print-certs "$output/Mekka-$abi-$tag.apk")
+    verification=$("$apksigner" verify --verbose --print-certs "$output/$brand-$abi-$tag.apk")
     printf '%s\n' "$verification"
     stage="checking certificate for $abi"
     fingerprint=$(printf '%s\n' "$verification" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p')
@@ -56,7 +62,7 @@ for abi in arm64-v8a universal; do
     fi
     certificate=$fingerprint
     stage="reading Android package metadata for $abi"
-    badging=$("$aapt" dump badging "$output/Mekka-$abi-$tag.apk")
+    badging=$("$aapt" dump badging "$output/$brand-$abi-$tag.apk")
     package_line=${badging%%$'\n'*}
     stage="checking Android package metadata for $abi: $package_line"
     [[ $package_line == "package: name='app.mekka' versionCode='${tag#r}' "* ]] || {

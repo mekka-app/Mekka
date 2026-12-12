@@ -1,6 +1,6 @@
-# Mekka Changelog
+# Mekuri Changelog
 
-Mekka's release notes use Komikku's New / Improve / Fix format. For the imported
+Mekuri's release notes use Komikku's New / Improve / Fix format. For the imported
 upstream history, see [Komikku's changelog](.github/UPSTREAM_CHANGELOG.md).
 
 ## [r3] - Unreleased

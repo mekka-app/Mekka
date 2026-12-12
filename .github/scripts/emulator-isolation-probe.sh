@@ -17,10 +17,15 @@ diagnostics() {
     fi
 }
 trap diagnostics EXIT
-adb install -r app/build/outputs/apk/debug/app-x86_64-debug.apk
+stage='installing debug app'
+output=$(adb install -r app/build/outputs/apk/debug/app-x86_64-debug.apk 2>&1)
+printf '%s\n' "$output"
+stage='finding test APK'
 mapfile -t test_apks < <(find app/build/outputs/apk/androidTest/debug -maxdepth 1 -type f -name '*.apk')
 [[ ${#test_apks[@]} -eq 1 ]] || { echo 'Expected one instrumentation APK.' >&2; exit 1; }
-adb install -r "${test_apks[0]}"
+stage='installing test app'
+output=$(adb install -r "${test_apks[0]}" 2>&1)
+printf '%s\n' "$output"
 adb logcat -c
 stage='instrumentation'
 output=$(timeout 120s adb shell am instrument -w -r \

@@ -27,7 +27,7 @@ dependencyResolutionManagement {
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
-rootProject.name = "Mekka"
+rootProject.name = "Mekuri"
 include(":app")
 include(":core-metadata")
 include(":core:archive")

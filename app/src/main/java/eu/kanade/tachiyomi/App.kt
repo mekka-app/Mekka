@@ -334,7 +334,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         } else {
             runCatching { java.io.File("/proc/self/cmdline").readText().substringBefore('\u0000') }.getOrNull()
         }
-        return processName == "${BuildConfig.APPLICATION_ID}:isolation_probe"
+        val probeProcess = "${BuildConfig.APPLICATION_ID}:isolation_probe"
+        // Android may append the isolated service class to its process name.
+        return processName == probeProcess || processName?.startsWith("$probeProcess:") == true
     }
     // KMK <--
 

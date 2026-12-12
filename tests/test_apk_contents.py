@@ -27,6 +27,16 @@ class ApkContentsTest(unittest.TestCase):
                 create(Path(directory) / f"Mekka-{variant}-r1.apk", abis)
             checker.verify("r1", directory)
 
+    def test_r3_uses_mekuri_asset_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            for variant, abis in checker.EXPECTED.items():
+                create(Path(directory) / f"Mekuri-{variant}-r3.apk", abis)
+            checker.verify("r3", directory)
+
+    def test_oversized_tag_is_rejected(self):
+        with self.assertRaises(ValueError):
+            checker.verify("r2100000001", "/tmp")
+
     def test_wrong_abi_fails(self):
         with tempfile.TemporaryDirectory() as directory:
             create(Path(directory) / "Mekka-arm64-v8a-r1.apk", {"x86"})

@@ -49,8 +49,8 @@ tags and **New / Improve / Fix** changelog sections. Prefer conventional
 commit subjects such as `feat(reader): ...`, `fix(library): ...`, and
 `docs: ...`. Historical upstream commits retain their original attribution.
 
-To prepare a release, update `CHANGELOG.md`, then run **Mekka Preview Release**
-on `main` with a new tag (for example `r1`). The tag number becomes Android's
+To prepare a release, update `CHANGELOG.md`, then run **Mekuri Preview Release**
+on `main` with a new tag (for example `r3`). The tag number becomes Android's
 `versionCode`. The workflow builds, checks, and signs arm64 and universal APKs,
 then creates a **draft prerelease** for review. It refuses to overwrite a tag.
 
@@ -60,6 +60,10 @@ keystore), `MEKKA_KEYSTORE_PASSWORD`, `MEKKA_KEY_ALIAS`, and `MEKKA_KEY_PASSWORD
 Keep a secure backup of the keystore: losing it prevents normal upgrades. Never
 commit a keystore or post its credentials in a discussion. Release builds do not
 enable telemetry or the updater.
+
+Release assets from r3 onward use `Mekuri-<abi>-<tag>.apk`; historical r1 and r2
+assets retain their original Mekka names. The application ID and signing secrets
+remain unchanged so existing installs can receive updates.
 
 CI separately signs test builds with a disposable key to exercise the packaging
 pipeline. Those artifacts are explicitly marked **TEST-ONLY** and cannot be

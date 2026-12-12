@@ -15,8 +15,11 @@ EXPECTED = {
 def verify(tag, directory):
     if not re.fullmatch(r"r[1-9][0-9]*", tag):
         raise ValueError("Invalid release tag")
+    if len(tag) > 11 or int(tag[1:]) > 2100000000:
+        raise ValueError("Release tag is outside the supported Android version range")
+    brand = "Mekuri" if int(tag[1:]) >= 3 else "Mekka"
     for variant, expected in EXPECTED.items():
-        apk = Path(directory) / f"Mekka-{variant}-{tag}.apk"
+        apk = Path(directory) / f"{brand}-{variant}-{tag}.apk"
         with ZipFile(apk) as archive:
             if "AndroidManifest.xml" not in archive.namelist():
                 raise ValueError(f"{apk}: missing Android manifest")

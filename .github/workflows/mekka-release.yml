@@ -1,10 +1,10 @@
-name: Mekka Preview Release
+name: Mekuri Preview Release
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Mekka release tag, for example r1'
+        description: 'Mekuri release tag, for example r3'
         required: true
         type: string
 
@@ -85,11 +85,15 @@ jobs:
             exit 0
           fi
           (( ${RELEASE_TAG#r} > ${previous#r} )) || { echo 'Release numbers must increase.' >&2; exit 1; }
-          gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern "Mekka-universal-$previous.apk" --dir "$RUNNER_TEMP/previous"
+          previous_brand=Mekka
+          if (( ${previous#r} >= 3 )); then previous_brand=Mekuri; fi
+          current_brand=Mekka
+          if (( ${RELEASE_TAG#r} >= 3 )); then current_brand=Mekuri; fi
+          gh release download "$previous" --repo "$GITHUB_REPOSITORY" --pattern "$previous_brand-universal-$previous.apk" --dir "$RUNNER_TEMP/previous"
           tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)
           signer="$ANDROID_HOME/build-tools/$tools/apksigner"
-          previous_cert=$("$signer" verify --print-certs "$RUNNER_TEMP/previous/Mekka-universal-$previous.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p')
-          current_cert=$("$signer" verify --print-certs "$RUNNER_TEMP/mekka-release/Mekka-universal-$RELEASE_TAG.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p')
+          previous_cert=$("$signer" verify --print-certs "$RUNNER_TEMP/previous/$previous_brand-universal-$previous.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p')
+          current_cert=$("$signer" verify --print-certs "$RUNNER_TEMP/mekka-release/$current_brand-universal-$RELEASE_TAG.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p')
           [[ -n "$previous_cert" && "$previous_cert" == "$current_cert" ]] || {
             echo 'The release signing certificate does not match the previous Mekka release.' >&2
             exit 1
@@ -100,7 +104,7 @@ jobs:
         with:
           tag_name: ${{ inputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Mekka Preview ${{ inputs.tag }}
+          name: Mekuri Preview ${{ inputs.tag }}
           body_path: ${{ runner.temp }}/release-notes.md
           files: ${{ runner.temp }}/mekka-release/*.apk
           fail_on_unmatched_files: true
