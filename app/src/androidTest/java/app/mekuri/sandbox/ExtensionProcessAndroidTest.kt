@@ -30,12 +30,54 @@ import java.security.KeyPairGenerator
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipFile
 import kotlin.concurrent.thread
 
 @RunWith(AndroidJUnit4::class)
 class ExtensionProcessAndroidTest {
+    @Test
+    fun supervisorRejectsInvalidResultsAndRecoversAfterTimeout() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val directory = context.cacheDir.resolve("sandbox-supervisor-${System.nanoTime()}")
+        check(directory.mkdirs())
+        try {
+            val testApk = InstrumentationRegistry.getInstrumentation().context.applicationInfo.sourceDir
+            val dex = ZipFile(testApk).use { zip ->
+                val marker = "Lapp/mekuri/extension/EntryPoint;"
+                zip.entries().asSequence().filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
+                    .map { entry -> zip.getInputStream(entry).use { it.readBytes() } }
+                    .first { it.toString(Charsets.ISO_8859_1).contains(marker) }
+            }
+            val keys = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            val id = "test.example.supervisor"
+            val store = PrivatePackageStore(directory.resolve("private"))
+            store.install(TestPackageFactory.create(directory, id, 1, dex, keys), id, keys.public)
+            val supervisor = ExtensionProcessSupervisor(context, store)
+            fun invoke(request: String, timeout: Long = 15_000) = supervisor.invoke(
+                id,
+                keys.public,
+                request,
+                SandboxResponse.Kind.PAGES,
+                setOf("example.com"),
+                timeout,
+            ) as SandboxResponse.Pages
+
+            assertEquals(listOf("ok"), invoke("supervisor-ok").pages)
+            assertEquals(listOf("denied"), invoke("supervisor-denied").pages)
+            assertThrows(Exception::class.java) { invoke("supervisor-invalid") }
+            assertThrows(TimeoutException::class.java) { invoke("supervisor-hang", 3_000) }
+            assertEquals(listOf("ok"), invoke("supervisor-ok").pages)
+            val wrong = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+            assertThrows(Exception::class.java) {
+                supervisor.invoke(id, wrong.public, "supervisor-ok", SandboxResponse.Kind.PAGES, setOf("example.com"))
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test
     fun signedFixtureRunsOnceInAnIsolatedProcess() {
         val context = ApplicationProvider.getApplicationContext<Context>()

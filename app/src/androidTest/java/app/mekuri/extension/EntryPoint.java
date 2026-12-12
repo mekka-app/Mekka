@@ -12,6 +12,25 @@ import java.nio.charset.StandardCharsets;
 public final class EntryPoint implements SandboxExtensionV1 {
     @Override
     public String invoke(String request, SandboxNetwork network) throws Exception {
+        if (request.equals("supervisor-ok")) {
+            return "{\"type\":\"pages\",\"version\":1,\"pages\":[\"ok\"]}";
+        }
+        if (request.equals("supervisor-denied")) {
+            try {
+                network.get("https://unauthorized.example/");
+                throw new IllegalStateException("host unexpectedly granted request");
+            } catch (SecurityException expected) {
+                return "{\"type\":\"pages\",\"version\":1,\"pages\":[\"denied\"]}";
+            }
+        }
+        if (request.equals("supervisor-invalid")) {
+            return "not-json";
+        }
+        if (request.equals("supervisor-hang")) {
+            while (true) {
+                Thread.sleep(1000);
+            }
+        }
         String[] arguments = request.split("\n", 2);
         String path = arguments[0];
         int port = Integer.parseInt(arguments[1]);

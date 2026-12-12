@@ -3,8 +3,8 @@
 Status: **incomplete and unavailable to users**. An experimental unexported
 one-shot isolated service and debug probe can load a controlled fixture through the
 `sandbox-sdk` interface and a network callback. The service is not connected to
-the installer or source manager and does not yet have a production host supervisor,
-timeouts, lifecycle management, or a complete network broker. Existing private extensions are stored in Mekuri's
+the installer or source manager. The experimental host supervisor is not yet
+integrated into production and the network broker is incomplete. Existing private extensions are stored in Mekuri's
 private directory but are loaded into the app process and have the app's
 permissions. They must not be described as isolated or automatically migrated
 into an unverified sandbox. The release workflow deliberately blocks r3 and later
@@ -53,11 +53,14 @@ filesystem. It must not be presented as a complete secure update system.
 
 `ExtensionProcessService` permits one invocation per process and terminates that
 process after unbinding. It accepts a DEX stream and data-only SDK request, with
-size limits; the caller must verify the package, authenticate the remote UID,
-manage timeout and binder death, and revoke the network grant. Those host-side
-controls are not implemented yet. A malicious extension may hang or exhaust its
-process; self-termination is not a substitute for host supervision or resource
-limits. The service is not a usable extension runtime.
+size limits. An experimental supervisor re-verifies stored packages with an
+already-trusted key, serializes sessions, restricts the network callback to the
+isolated UID, enforces a deadline, revokes grants and checks binder death before
+allowing a new session. If cleanup cannot be confirmed, it refuses further
+sessions until app restart. It requires caller-provided trusted keys and host
+grants; there is no enrollment UI or source-manager integration. Resource
+exhaustion, OS lifecycle races and actual device behavior need further testing.
+The service is not a usable extension runtime.
 
 ## Experimental source protocol
 
