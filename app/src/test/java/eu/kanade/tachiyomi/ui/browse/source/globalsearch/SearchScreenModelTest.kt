@@ -183,7 +183,7 @@ class SearchScreenModelTest {
 
     @Test
     fun `a batch from a replaced search is dropped when the new search's items equal the old ones`() = runBlocking<Unit> {
-        // Only source 0 answers the first search, and only after the query has changed, so its batch is taken
+        // Only source 7 answers the first search, and only after the query has changed, so its batch is taken
         // while every source is still loading and the query is already the second one
         val firstGate = CompletableDeferred<Unit>()
         val secondGate = CompletableDeferred<Unit>()
@@ -191,7 +191,7 @@ class SearchScreenModelTest {
         val sources = createSources { index, query ->
             when {
                 query == "second" -> secondGate.await()
-                index == 0 -> firstGate.await()
+                index == 7 -> firstGate.await()
                 else -> never.await()
             }
         }
