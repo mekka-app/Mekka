@@ -14,6 +14,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.mekuri.extension.network.RestrictedExtensionNetwork
 import app.mekuri.extension.packageformat.PrivatePackageStore
 import app.mekuri.extension.packageformat.TestPackageFactory
+import app.mekuri.extension.protocol.SandboxResponse
 import okhttp3.Dns
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
@@ -120,9 +121,10 @@ class IsolationProbeTest {
                 thread(name = "isolation-test-dex-writer") { writer.run() }
                 val result = readFd.use { probe.executeTestDex(it, secret.absolutePath, server.localPort, broker) }
                 writer.get(10, TimeUnit.SECONDS)
+                val validated = SandboxResponse.decode(requireNotNull(result), SandboxResponse.Kind.PAGES) as SandboxResponse.Pages
                 assertTrue(
                     "Foreign dex did not run under the isolated UID: $result (dex bytes: ${dex.size})",
-                    result == "fixture:$expectedUid:false:false:denied:denied",
+                    validated.pages.single() == "fixture:$expectedUid:false:false:denied:denied",
                 )
                 assertTrue("Expected two broker calls", brokerCalls.get() == 2)
                 assertTrue("Broker was not called by the isolated UID", callerUids.all { it == expectedUid })

@@ -29,6 +29,7 @@ public final class UntrustedDexFixture implements SandboxExtensionV1 {
         }
         String forbiddenHost = new String(network.get("https://unauthorized.example/"), StandardCharsets.UTF_8);
         String forbiddenAddress = new String(network.get("https://example.com/"), StandardCharsets.UTF_8);
-        return "fixture:" + Process.myUid() + ":" + read + ":" + connected + ":" + forbiddenHost + ":" + forbiddenAddress;
+        String value = "fixture:" + Process.myUid() + ":" + read + ":" + connected + ":" + forbiddenHost + ":" + forbiddenAddress;
+        return "{\"type\":\"pages\",\"version\":1,\"pages\":[\"" + value + "\"]}";
     }
 }

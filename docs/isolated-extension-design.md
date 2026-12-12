@@ -43,6 +43,15 @@ access app-private files, including these files. The primitive also does not
 claim that a rename is durably committed across sudden power loss on every
 filesystem. It must not be presented as a complete secure update system.
 
+## Experimental source protocol
+
+The experimental SDK passes only strings and a restricted network interface. A
+host-side decoder validates versioned source, search, details, chapter and page
+responses, with message, list and text limits. References are opaque: the host
+must not fetch them directly as URLs. The emulator fixture exercises the signed
+package, SDK, callback and decoder together, but this is not a source adapter,
+repository ecosystem, production runtime or compatibility layer.
+
 ## Why this is a compatibility change
 
 The current `ExtensionLoader` creates a `ChildFirstPathClassLoader` in the host
