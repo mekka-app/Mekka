@@ -112,9 +112,11 @@ internal class ExtensionProcessSupervisor(
             write = pipe[1]
             val input = read
             val output = write
-            val writer = executor.submit(Callable {
-                ParcelFileDescriptor.AutoCloseOutputStream(output).use { it.write(dex) }
-            })
+            val writer = executor.submit(
+                Callable {
+                    ParcelFileDescriptor.AutoCloseOutputStream(output).use { it.write(dex) }
+                },
+            )
             val call = executor.submit(Callable { service.invoke(input, request, callback) })
             val response = call.await(deadline)
             writer.await(deadline)
