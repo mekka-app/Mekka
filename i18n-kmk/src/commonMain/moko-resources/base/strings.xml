@@ -244,4 +244,8 @@
     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
+    <string name="mekuri_extension_order">Extension search order</string>
+    <string name="mekuri_extension_order_description">Extensions at the top are searched first. Sources in the same extension share its priority.</string>
+    <string name="mekuri_move_up">Move up</string>
+    <string name="mekuri_move_down">Move down</string>
 </resources>

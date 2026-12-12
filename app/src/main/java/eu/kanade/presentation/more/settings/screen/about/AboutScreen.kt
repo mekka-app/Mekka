@@ -264,7 +264,7 @@ class AboutScreen : Screen() {
                         LinkIcon(
                             label = "GitHub",
                             icon = CustomIcons.Github,
-                            url = "https://github.com/mekka-app/Mekka",
+                            url = "https://github.com/mekuri-app/Mekuri",
                         )
                     }
                 }

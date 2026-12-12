@@ -57,6 +57,12 @@ fun extensionsTab(
                 onClick = extensionsScreenModel::findAvailableExtensions,
             ),
             // KMK <--
+            // KMK -->
+            AppBar.OverflowAction(
+                title = stringResource(KMR.strings.mekuri_extension_order),
+                onClick = { navigator.push(ExtensionOrderScreen()) },
+            ),
+            // KMK <--
             AppBar.OverflowAction(
                 title = stringResource(MR.strings.action_filter),
                 onClick = { navigator.push(ExtensionFilterScreen()) },

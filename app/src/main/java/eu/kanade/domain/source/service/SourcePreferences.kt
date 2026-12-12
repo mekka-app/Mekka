@@ -65,6 +65,16 @@ class SourcePreferences(
 
     val extensionUpdatesCount: Preference<Int> = preferenceStore.getInt("ext_updates_count", 0)
 
+    // KMK -->
+    // Package names are ordered, unlike a StringSet; absent extensions retain their positions.
+    val extensionOrder: Preference<List<String>> = preferenceStore.getObjectFromString(
+        "mekuri_extension_order",
+        emptyList(),
+        serializer = { it.joinToString("\n") },
+        deserializer = { it.split('\n').filter(String::isNotBlank).distinct() },
+    )
+    // KMK <--
+
     val trustedExtensions: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("trusted_extensions"),
         emptySet(),

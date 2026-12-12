@@ -75,7 +75,11 @@ class ExtensionsScreenModel(
                 // KMK <--
                 currentDownloads,
                 getExtensions.subscribe(),
-            ) { predicate, nsfwOnly, downloads, (_updates, _installed, _available, _untrusted) ->
+                // KMK -->
+                preferences.extensionOrder.changes(),
+            ) { predicate, nsfwOnly, downloads, (_updates, _installed, _available, _untrusted), extensionOrder ->
+                val order = extensionOrder.withIndex().associate { it.value to it.index }
+                // KMK <--
                 buildMap {
                     val updates = _updates.filter(predicate).map(extensionMapper(downloads))
                         // KMK -->
@@ -85,7 +89,11 @@ class ExtensionsScreenModel(
                         put(ExtensionUiModel.Header.Resource(MR.strings.ext_updates_pending), updates)
                     }
 
-                    val installed = _installed.filter(predicate).map(extensionMapper(downloads))
+                    val installed = _installed.filter(predicate)
+                        // KMK -->
+                        .sortedWith(compareBy({ order[it.pkgName] ?: Int.MAX_VALUE }, { it.name.lowercase() }))
+                        // KMK <--
+                        .map(extensionMapper(downloads))
                         // KMK -->
                         .filter { !nsfwOnly || it.extension.isNsfw }
                     // KMK <--

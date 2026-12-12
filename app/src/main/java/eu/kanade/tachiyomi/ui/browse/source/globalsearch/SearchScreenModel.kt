@@ -14,6 +14,7 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.preference.toggle
@@ -71,6 +74,21 @@ abstract class SearchScreenModel(
     // Keyed by instance, not ID, so a source replaced by an extension update gets its new name
     private val sourceSortNames = ConcurrentHashMap<Source, String>()
 
+    @Volatile
+    private var sourceExtensionRanks: Map<Long, Int> = emptyMap()
+
+    private fun refreshExtensionRanks() {
+        val order = preferences.extensionOrder.get().withIndex().associate { it.value to it.index }
+        sourceExtensionRanks = buildMap {
+            extensionManager.installedExtensionsFlow.value.forEach { extension ->
+                val rank = order[extension.pkgName] ?: return@forEach
+                extension.sources.forEach { source ->
+                    put(source.id, minOf(get(source.id) ?: Int.MAX_VALUE, rank))
+                }
+            }
+        }
+    }
+
     protected val Source.isPinned: Boolean
         get() = id in pinnedSourceIds
 
@@ -84,7 +102,11 @@ abstract class SearchScreenModel(
     protected var extensionFilter: String? = null
 
     open val sortComparator = { map: Map<Source, SearchItemResult> ->
+        val ranks = sourceExtensionRanks
         compareBy<Source>(
+            // KMK -->
+            { ranks[it.id] ?: Int.MAX_VALUE },
+            // KMK <--
             { (map[it] as? SearchItemResult.Success)?.isEmpty ?: true },
             // KMK -->
             { !it.isPinned },
@@ -122,6 +144,10 @@ abstract class SearchScreenModel(
     }
 
     open fun getEnabledSources(): List<Source> {
+        // KMK -->
+        refreshExtensionRanks()
+        val ranks = sourceExtensionRanks
+        // KMK <--
         return sourceManager.getVisibleSources()
             // KMK -->
             .filter { it.lang in enabledLanguages && it.id !in disabledSourceIds }
@@ -130,6 +156,7 @@ abstract class SearchScreenModel(
                 compareBy(
                     // KMK -->
                     // Runs on the main thread each time the search screen recomposes, through hasPinnedSources()
+                    { ranks[it.id] ?: Int.MAX_VALUE },
                     { !it.isPinned },
                     { it.sortName },
                     // KMK <--
@@ -224,46 +251,55 @@ abstract class SearchScreenModel(
             val results = Channel<Pair<Source, SearchItemResult>>(Channel.UNLIMITED)
             launch { collectResults(results, searchId) }
             // KMK <--
+            // KMK -->
+            // Acquire permits in list order before dispatching network work. This prevents later
+            // extensions from taking a slot ahead of higher-priority ones under contention.
+            val searchSlots = Semaphore(5)
             sources.map { source ->
-                async {
+                async(start = CoroutineStart.UNDISPATCHED) {
                     if (state.value.items[source] !is SearchItemResult.Loading) {
                         return@async
                     }
 
-                    try {
-                        val page = withContext(coroutineDispatcher) {
-                            source.getSearchManga(1, query.sanitize(), source.getFilterList())
-                        }
-
-                        val titles = page.mangas
-                            .map { it.toDomainManga(source.id) }
-                            .distinctBy { it.url }
-                            .let { networkToLocalManga(it) }
-
-                        if (isActive) {
-                            // KMK -->
-                            results.send(source to SearchItemResult.Success(titles))
-                            // KMK <--
-                        }
-                        // KMK -->
-                        // Throwable, not Exception: an Error from an extension (TODO(), a class missing from the app)
-                        // would fail the whole search and crash the app. A cancelled search sends nothing, as before.
-                    } catch (e: Throwable) {
-                        // Unlike a failed request, an Error is a bug in the extension or a mismatch with the app.
-                        // Only its message is shown, so log its stack trace, which the crash it used to cause kept.
-                        if (e is Error) {
-                            this@SearchScreenModel.xLogE(
-                                "Search failed in ${source.name} (${source.lang}, ${source.id})",
-                                e,
-                            )
-                        }
+                    searchSlots.withPermit {
                         // KMK <--
-                        if (isActive) {
+                        try {
+                            val page = withContext(coroutineDispatcher) {
+                                source.getSearchManga(1, query.sanitize(), source.getFilterList())
+                            }
+
+                            val titles = page.mangas
+                                .map { it.toDomainManga(source.id) }
+                                .distinctBy { it.url }
+                                .let { networkToLocalManga(it) }
+
+                            if (isActive) {
+                                // KMK -->
+                                results.send(source to SearchItemResult.Success(titles))
+                                // KMK <--
+                            }
                             // KMK -->
-                            results.send(source to SearchItemResult.Error(e))
+                            // Throwable, not Exception: an Error from an extension (TODO(), a class missing from the app)
+                            // would fail the whole search and crash the app. A cancelled search sends nothing, as before.
+                        } catch (e: Throwable) {
+                            // Unlike a failed request, an Error is a bug in the extension or a mismatch with the app.
+                            // Only its message is shown, so log its stack trace, which the crash it used to cause kept.
+                            if (e is Error) {
+                                this@SearchScreenModel.xLogE(
+                                    "Search failed in ${source.name} (${source.lang}, ${source.id})",
+                                    e,
+                                )
+                            }
                             // KMK <--
+                            if (isActive) {
+                                // KMK -->
+                                results.send(source to SearchItemResult.Error(e))
+                                // KMK <--
+                            }
                         }
+                    // KMK -->
                     }
+                    // KMK <--
                 }
             }
                 .awaitAll()

@@ -41,7 +41,7 @@ class ReleaseNotesTest(unittest.TestCase):
              patch.object(release_notes.Path, "read_text", return_value="## [r4] - Unreleased\n### Fix\n- Tested\n"):
             run.return_value.returncode = 0
             notes = release_notes.notes("r4")
-        self.assertIn("https://github.com/mekka-app/Mekka/compare/r3...r4", notes)
+        self.assertIn("https://github.com/mekuri-app/Mekuri/compare/r3...r4", notes)
 
 
 if __name__ == "__main__":

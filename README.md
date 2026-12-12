@@ -1,6 +1,6 @@
-# Mekka
+# Mekuri
 
-Mekka is an independent Android manga reader forked from
+Mekuri (formerly Mekka) is an independent Android manga reader forked from
 [Komikku](https://github.com/komikku-app/komikku), which is based on Mihon and
 TachiyomiSY. Upstream's documentation is preserved in
 [.github/UPSTREAM_README.md](.github/UPSTREAM_README.md), and its authorship and
@@ -29,7 +29,7 @@ debug-signed and are **not production releases**.
   This is a new app identity: Android does not migrate Komikku's private data
   automatically. Use Komikku's backup and Mekka's restore feature instead.
 - The updater and Firebase telemetry are disabled in normal builds. If the
-  updater is explicitly enabled, it targets Mekka's repository; it has not been
+  updater is explicitly enabled, it targets Mekuri's repository; it has not been
   configured or tested for Mekka releases. Do not enable telemetry without your
   own Firebase project and configuration.
 - Google Drive sync needs a Mekka-controlled OAuth client and

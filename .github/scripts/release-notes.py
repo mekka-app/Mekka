@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-REPO = "https://github.com/mekka-app/Mekka"
+REPO = "https://github.com/mekuri-app/Mekuri"
 
 
 def git(*args):
@@ -36,7 +36,7 @@ def notes(tag):
         previous = max(versions)[1]
         body += f"\n**Full Changelog**: [{previous}...{tag}]({REPO}/compare/{previous}...{tag})\n"
     else:
-        body += f"\nBased on [Komikku]({REPO.replace('mekka-app/Mekka', 'komikku-app/komikku')}).\n"
+        body += f"\nBased on [Komikku]({'https://github.com/komikku-app/komikku'}).\n"
     body += "\n> [!TIP]\n> Unsure which APK to download? Choose the universal APK.\n"
     return body
 

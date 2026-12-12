@@ -3,7 +3,13 @@
 Mekka's release notes use Komikku's New / Improve / Fix format. For the imported
 upstream history, see [Komikku's changelog](.github/UPSTREAM_CHANGELOG.md).
 
-## [r2] - Unreleased
+## [r3] - Unreleased
+
+### Improve
+- Adopt the Mekuri name and new user-provided app icon.
+- Set extension search priority from the Extensions screen.
+
+## [r2] - 2026-12-11
 
 ### Improve
 - Reduce the maximum splash-screen wait so a loading screen can appear sooner.
