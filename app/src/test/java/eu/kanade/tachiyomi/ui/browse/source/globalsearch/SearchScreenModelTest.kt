@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.browse.source.globalsearch
 
 import android.util.Log
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
@@ -21,6 +22,7 @@ import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -36,6 +38,7 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import java.io.IOException
+import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -64,7 +67,7 @@ class SearchScreenModelTest {
 
     @Test
     fun `results of sources finishing together are all kept, in sorted order`() = runBlocking<Unit> {
-        // Every source waits at the gate, so they all return their results at the same time
+        // The first five source requests wait at the gate before the remaining sources can run.
         val gate = CompletableDeferred<Unit>()
         val waiting = AtomicInteger()
         val sources = createSources { _, _ ->
@@ -78,7 +81,7 @@ class SearchScreenModelTest {
             model.updateSearchQuery("query")
             model.search()
             withTimeout(10.seconds) {
-                while (waiting.get() < SOURCE_COUNT) delay(10)
+                while (waiting.get() < 5) delay(10)
             }
             // Marked before the gate opens, so no batch is applied before it
             val released = TimeSource.Monotonic.markNow()
@@ -180,7 +183,7 @@ class SearchScreenModelTest {
 
     @Test
     fun `a batch from a replaced search is dropped when the new search's items equal the old ones`() = runBlocking<Unit> {
-        // Only source 1 answers the first search, and only after the query has changed, so its batch is taken
+        // Only source 0 answers the first search, and only after the query has changed, so its batch is taken
         // while every source is still loading and the query is already the second one
         val firstGate = CompletableDeferred<Unit>()
         val secondGate = CompletableDeferred<Unit>()
@@ -188,7 +191,7 @@ class SearchScreenModelTest {
         val sources = createSources { index, query ->
             when {
                 query == "second" -> secondGate.await()
-                index == 1 -> firstGate.await()
+                index == 0 -> firstGate.await()
                 else -> never.await()
             }
         }
@@ -254,6 +257,36 @@ class SearchScreenModelTest {
             .hasPinnedSources() shouldBe false
     }
 
+    @Test
+    fun `priority sources get the first search slots`() = runBlocking<Unit> {
+        val gate = CompletableDeferred<Unit>()
+        val started = Collections.synchronizedList(mutableListOf<Int>())
+        val sources = createSources { index, _ ->
+            started.add(index)
+            gate.await()
+        }
+        val priority = sources.slice(250..254)
+        val extension = mockk<Extension.Installed> {
+            every { pkgName } returns "priority.extension"
+            every { this@mockk.sources } returns priority
+        }
+        val model = TestSearchScreenModel(
+            sources,
+            sourcePreferences(emptySet(), extensionOrder = listOf("priority.extension")),
+            listOf(extension),
+        )
+        try {
+            model.updateSearchQuery("query")
+            model.search()
+            withTimeout(10.seconds) { while (started.size < 5) delay(10) }
+            started.toSet() shouldBe (250..254).toSet()
+            gate.complete(Unit)
+            withTimeout(10.seconds) { model.state.first { it.progress == SOURCE_COUNT } }
+        } finally {
+            gate.complete(Unit)
+        }
+    }
+
     private fun Map<Source, SearchItemResult>.hasResultFor(query: String) = values.any { it.isFor(query) }
 
     private fun SearchItemResult.isFor(query: String) = when (this) {
@@ -288,10 +321,11 @@ class SearchScreenModelTest {
         preferences: SourcePreferences = sourcePreferences(
             pinnedIds = sources.filter { it.pinned }.map { "${it.id}" }.toSet(),
         ),
+        extensions: List<Extension.Installed> = emptyList(),
     ) : SearchScreenModel(
         sourcePreferences = preferences,
         sourceManager = mockk { every { getVisibleSources() } returns sources },
-        extensionManager = mockk(),
+        extensionManager = mockk { every { installedExtensionsFlow } returns MutableStateFlow(extensions) },
         networkToLocalManga = mockk<NetworkToLocalManga> {
             coEvery { this@mockk(any<List<Manga>>(), any()) } answers { firstArg() }
         },
@@ -366,11 +400,16 @@ class SearchScreenModelTest {
             ) { query -> beforeResult(i, query) }
         }
 
-        private fun sourcePreferences(pinnedIds: Set<String>, disabledIds: Set<String> = emptySet()) =
+        private fun sourcePreferences(
+            pinnedIds: Set<String>,
+            disabledIds: Set<String> = emptySet(),
+            extensionOrder: List<String> = emptyList(),
+        ) =
             mockk<SourcePreferences> {
                 every { enabledLanguages } returns preference(setOf("all", "en"))
                 every { disabledSources } returns preference(disabledIds)
                 every { pinnedSources } returns preference(pinnedIds)
+                every { this@mockk.extensionOrder } returns preference(extensionOrder)
                 every { globalSearchFilterState } returns preference(false)
                 every { globalSearchPinnedState } returns preference(SourceFilter.All)
             }
