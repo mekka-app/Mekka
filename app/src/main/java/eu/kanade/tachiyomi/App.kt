@@ -112,8 +112,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     override fun onCreate() {
         super<Application>.onCreate()
         // KMK -->
-        // The debug-only isolated-process probe cannot access the host's preferences or database.
-        // Do not run the normal application bootstrap in that process.
+        // Isolated processes cannot access the host's preferences or database.
+        // Do not run the normal application bootstrap in either process.
+        if (isSandboxExtensionProcess()) return
         if (BuildConfig.DEBUG && isIsolationProbeProcess()) return
         // KMK <--
         patchInjekt()
@@ -328,15 +329,19 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     }
 
     // KMK -->
-    private fun isIsolationProbeProcess(): Boolean {
+    private fun isSandboxExtensionProcess() = isProcessNamed(":sandbox_extension")
+
+    private fun isIsolationProbeProcess() = isProcessNamed(":isolation_probe")
+
+    private fun isProcessNamed(suffix: String): Boolean {
         val processName = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             getProcessName()
         } else {
             runCatching { java.io.File("/proc/self/cmdline").readText().substringBefore('\u0000') }.getOrNull()
         }
-        val probeProcess = "${BuildConfig.APPLICATION_ID}:isolation_probe"
+        val expectedProcess = "${BuildConfig.APPLICATION_ID}$suffix"
         // Android may append the isolated service class to its process name.
-        return processName == probeProcess || processName?.startsWith("$probeProcess:") == true
+        return processName == expectedProcess || processName?.startsWith("$expectedProcess:") == true
     }
     // KMK <--
 

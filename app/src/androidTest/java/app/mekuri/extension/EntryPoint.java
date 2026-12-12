@@ -1,4 +1,4 @@
-package app.mekuri.isolation;
+package app.mekuri.extension;
 
 import android.os.Process;
 import app.mekuri.sdk.SandboxExtensionV1;
@@ -9,7 +9,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
 /** Compiled only into the test APK, then loaded as foreign dex in the probe process. */
-public final class UntrustedDexFixture implements SandboxExtensionV1 {
+public final class EntryPoint implements SandboxExtensionV1 {
     @Override
     public String invoke(String request, SandboxNetwork network) throws Exception {
         String[] arguments = request.split("\n", 2);

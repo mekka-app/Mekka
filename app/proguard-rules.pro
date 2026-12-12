@@ -328,3 +328,6 @@
 -dontwarn org.ietf.jgss.Oid
 -dontwarn com.google.re2j.Matcher
 -dontwarn com.google.re2j.Pattern
+
+# KMK: Sandbox extensions link against this SDK ABI in a separate DEX file.
+-keep public interface app.mekuri.sdk.** { *; }

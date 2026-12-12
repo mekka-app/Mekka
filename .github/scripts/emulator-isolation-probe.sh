@@ -30,10 +30,10 @@ printf '%s\n' "$output"
 # buffers are inaccessible to the shell user; it is not required by the test.
 stage='instrumentation'
 output=$(timeout 120s adb shell am instrument -w -r \
-    -e class app.mekuri.isolation.IsolationProbeTest,app.mekuri.extension.packageformat.PrivatePackageStoreAndroidTest \
+    -e class app.mekuri.isolation.IsolationProbeTest,app.mekuri.extension.packageformat.PrivatePackageStoreAndroidTest,app.mekuri.sandbox.ExtensionProcessAndroidTest \
     app.mekka.dev.test/androidx.test.runner.AndroidJUnitRunner 2>&1)
 printf '%s\n' "$output"
-grep -Eq 'OK \(3 tests\)' <<< "$output"
+grep -Eq 'OK \(4 tests\)' <<< "$output"
 
 # Verify the mode is snapshotted per process and defaults to sandbox. Each
 # instrumentation invocation starts a fresh app process after the previous one.

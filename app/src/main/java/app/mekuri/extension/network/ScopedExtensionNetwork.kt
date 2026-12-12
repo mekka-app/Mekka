@@ -32,6 +32,7 @@ internal class ScopedExtensionNetwork(
             requests++
         }
         val result = network.get(url)
+        if (result.size > MAX_IPC_RESPONSE_BYTES) throw IOException("Extension response exceeds IPC limit")
         return synchronized(lock) {
             if (!active) throw IOException("Extension network permission revoked")
             result
@@ -41,6 +42,10 @@ internal class ScopedExtensionNetwork(
     fun revoke() {
         synchronized(lock) { active = false }
         network.close()
+    }
+
+    private companion object {
+        const val MAX_IPC_RESPONSE_BYTES = 512 * 1024
     }
 }
 // KMK <--

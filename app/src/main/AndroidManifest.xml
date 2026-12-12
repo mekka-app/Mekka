@@ -62,6 +62,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Tachiyomi">
 
+        <!-- Experimental: unexported one-shot isolated extension process; not yet used by the installer. -->
+        <service
+            android:name="app.mekuri.sandbox.ExtensionProcessService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":sandbox_extension" />
+
         <activity
             android:name=".ui.main.MainActivity"
             android:exported="true"

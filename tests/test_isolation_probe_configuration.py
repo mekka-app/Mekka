@@ -23,10 +23,19 @@ class IsolationProbeConfigurationTest(unittest.TestCase):
             self.assertFalse((ROOT / "app/src/main/aidl/app/mekuri/isolation" / name).exists())
             self.assertTrue((ROOT / "app/src/debug/aidl/app/mekuri/isolation" / name).exists())
 
+    def test_sandbox_service_is_isolated_and_not_exported(self):
+        main = ET.parse(ROOT / "app/src/main/AndroidManifest.xml").getroot()
+        services = [s for s in main.findall("application/service") if s.get(ANDROID + "name") == "app.mekuri.sandbox.ExtensionProcessService"]
+        self.assertEqual(len(services), 1)
+        self.assertEqual(services[0].get(ANDROID + "exported"), "false")
+        self.assertEqual(services[0].get(ANDROID + "isolatedProcess"), "true")
+        self.assertEqual(services[0].get(ANDROID + "process"), ":sandbox_extension")
+
     def test_host_bootstrap_skip_is_debug_and_process_specific(self):
         app = (ROOT / "app/src/main/java/eu/kanade/tachiyomi/App.kt").read_text()
         self.assertIn("BuildConfig.DEBUG && isIsolationProbeProcess()", app)
         self.assertIn(':isolation_probe"', app)
+        self.assertIn('if (isSandboxExtensionProcess()) return', app)
 
 
 if __name__ == "__main__":

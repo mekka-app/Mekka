@@ -58,7 +58,7 @@ class IsolationProbeService : Service() {
             Log.e("IsolationProbe", "Read ${dex.size} dex bytes")
             return try {
                 val loader = InMemoryDexClassLoader(ByteBuffer.wrap(dex), classLoader)
-                val fixture = loader.loadClass("app.mekuri.isolation.UntrustedDexFixture")
+                val fixture = loader.loadClass("app.mekuri.extension.EntryPoint")
                 check(fixture.classLoader === loader) { "Fixture was not loaded from test dex" }
                 val extension = fixture.getDeclaredConstructor().newInstance() as SandboxExtensionV1
                 val client = object : SandboxNetwork {

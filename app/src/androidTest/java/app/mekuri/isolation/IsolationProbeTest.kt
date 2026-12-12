@@ -79,7 +79,7 @@ class IsolationProbeTest {
                 // avoids exposing the host's private filesystem to the isolated process.
                 val testApk = InstrumentationRegistry.getInstrumentation().context.applicationInfo.sourceDir
                 val dex = ZipFile(testApk).use { zip ->
-                    val fixtureMarker = "Lapp/mekuri/isolation/UntrustedDexFixture;".toByteArray()
+                    val fixtureMarker = "Lapp/mekuri/extension/EntryPoint;".toByteArray()
                     val dexEntries = zip.entries().asSequence().filter { it.name.matches(Regex("classes[0-9]*\\.dex")) }
                     dexEntries.map { entry -> zip.getInputStream(entry).use { it.readBytes() } }
                         .first { bytes -> bytes.toString(Charsets.ISO_8859_1).contains(fixtureMarker.toString(Charsets.ISO_8859_1)) }
