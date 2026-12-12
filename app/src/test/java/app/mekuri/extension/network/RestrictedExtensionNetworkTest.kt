@@ -41,12 +41,12 @@ class RestrictedExtensionNetworkTest {
 
     @Test
     fun `lookup rejects private and mixed answers and rechecks every lookup`() {
-        val public = InetAddress.getByName("1.1.1.1")
+        val publicIp = InetAddress.getByName("1.1.1.1")
         val privateIp = InetAddress.getByName("192.168.1.2")
-        var answers = listOf(public)
+        var answers = listOf(publicIp)
         val resolver = Dns { answers }
-        policy.checkedLookup("example.com", resolver) shouldBe listOf(public)
-        answers = listOf(public, privateIp)
+        policy.checkedLookup("example.com", resolver) shouldBe listOf(publicIp)
+        answers = listOf(publicIp, privateIp)
         assertThrows(UnknownHostException::class.java) { policy.checkedLookup("example.com", resolver) }
         answers = listOf(privateIp)
         assertThrows(UnknownHostException::class.java) { policy.checkedLookup("example.com", resolver) }
