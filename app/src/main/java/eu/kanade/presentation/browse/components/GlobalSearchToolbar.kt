@@ -73,13 +73,17 @@ fun GlobalSearchToolbar(
                         actions = persistentListOf<AppBar.AppBarAction>(
                             bulkSelectionButton(isRunning, toggleSelectionMode),
                         ).let { actions ->
-                            if (onTrackerSearch == null) actions else actions.add(
-                                AppBar.Action(
-                                    title = stringResource(KMR.strings.mekuri_tracker_search),
-                                    icon = Icons.Outlined.Search,
-                                    onClick = onTrackerSearch,
-                                ),
-                            )
+                            if (onTrackerSearch == null) {
+                                actions
+                            } else {
+                                actions.add(
+                                    AppBar.Action(
+                                        title = stringResource(KMR.strings.mekuri_tracker_search),
+                                        icon = Icons.Outlined.Search,
+                                        onClick = onTrackerSearch,
+                                    ),
+                                )
+                            }
                         },
                     )
                 },
